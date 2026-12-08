@@ -1,0 +1,72 @@
+# Claude Narrator
+
+Read and listen to [Claude Code](https://claude.com/claude-code)'s replies in a browser page, with natural voices, adjustable speed and a highlight that follows the reading.
+
+Claude Code's VS Code panel has no read-aloud button. Claude Narrator adds one outside it: a page that lists the replies of every recent Claude Code conversation, from all your projects, and reads them aloud.
+
+## What it does
+
+- **All your conversations in one page.** The page lists the replies of the 15 most recently active sessions, newest first, as cards in each conversation's own color, with its title (the same as the panel's tab), project, and *reply N of M*.
+- **Navigation.** *▼ anterior / ▲ próxima* buttons jump within a conversation. A sidebar lists the conversations: a click cycles through one conversation's replies, and the eye hides it.
+- **Same look as the panel.** Emoji, colored words (the `$\color{...}{...}$` LaTeX the panel renders), bold, code and tables are kept. The voice skips the emoji.
+- **Narration.** 🔊 reads a reply from the top, and a click on any paragraph starts reading there. The block being read is highlighted. Space pauses and Esc stops.
+- **Speed from 0.5× to 3×,** with a slider and presets. The speed changes live, without restarting the sentence.
+- **No waiting between sentences.** The next blocks are generated while the current one plays.
+- **New replies without reloading.** Every 15 s the 🔄 button turns green with the number of new replies. A click (or R) brings them in without stopping the voice. F5 works too.
+
+## How it works
+
+```
+Ctrl+Alt+O (VS Code task) ──► narrate.py ──► starts the local server if it is not running
+                                          └► opens http://127.0.0.1:8765/
+
+browser ──GET /────► server reads ~/.claude/projects/*/*.jsonl ──► page
+        ──POST /tts─► server ──edge-tts──► Microsoft speech service ──► mp3 ──► <audio>
+```
+
+- Claude Code writes every conversation to `~/.claude/projects/<project>/<session>.jsonl`. The server reads those files when the page loads, so every project shows up with no configuration. Only Claude Code sessions are listed (CLI, VS Code, desktop app's Code tab); claude.ai chats live in the cloud and are not.
+- The server is one Python file with no framework. It runs hidden, uses about 30 MB, and quits after 2 idle hours. `python narrate.py --stop` stops it right away.
+- **Privacy:** the page and the transcripts stay on your machine, but the text being read is sent to Microsoft's speech service (through [edge-tts](https://github.com/rany2/edge-tts)) to become audio.
+
+## Install
+
+Requires Python 3.10+ and, for the shortcut, VS Code.
+
+```
+git clone https://github.com/k10czar/ClaudeNarrator.git
+cd ClaudeNarrator
+python install.py
+```
+
+The installer:
+1. installs `edge-tts` with pip;
+2. adds a **user task** "Ouvir Claude" to VS Code (`tasks.json`) that runs `narrate.py` from this folder;
+3. binds it to **Ctrl+Alt+O** (`keybindings.json`). Use `--key` to pick another key: `python install.py --key ctrl+shift+alt+n`.
+
+VS Code's files are backed up as `*.bak` before the first change, and the installer drops their comments. Keep the folder where you cloned it, or run the installer again after moving it.
+
+Without VS Code, run `python narrate.py` from a terminal, a desktop shortcut or any launcher. While the server runs, the page also works as a browser bookmark.
+
+## Use
+
+| | |
+|---|---|
+| Ctrl+Alt+O | start the server if needed and open the page |
+| 🔊 | read a reply from the top (again to stop) |
+| click a paragraph | read from there |
+| Space / Esc | pause / stop |
+| R or 🔄 | bring in new replies |
+| sidebar click | cycle through a conversation's replies |
+| 👁 | hide or show a conversation |
+
+## Uninstall
+
+```
+python install.py --uninstall
+```
+
+This removes the task and the key binding and stops the server. `pip uninstall edge-tts` removes the voice package.
+
+## Settings
+
+At the top of `narrate.py`: `PORT`, `VOICES` (any [edge-tts voice](https://github.com/rany2/edge-tts#changing-the-voice): `edge-tts --list-voices`), `KEEP` (replies on the page), `RECENT_SESSIONS`, `IDLE_QUIT`. In the page's JS: `PREFETCH` (blocks generated ahead).
