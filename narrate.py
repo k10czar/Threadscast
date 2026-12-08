@@ -1,8 +1,8 @@
-"""Claude Narrator: read and listen to Claude Code's replies, with Microsoft's neural voices.
+"""Replies Narration: read and listen to Claude Code and Codex replies, with Microsoft's neural voices.
 
-Run it (VS Code task "Claude Narrator", Ctrl+Alt+O, set up by install.py) and it starts a small
+Run it (VS Code task "Replies Narration", Ctrl+Alt+O, set up by install.py) and it starts a small
 local server on 127.0.0.1:8765 (once; later runs reuse it) and opens the page in the browser.
-The page lists the replies of the recently active Claude Code sessions (all projects, read
+The page lists the replies of the recently active Claude Code and Codex sessions (all projects, read
 from ~/.claude/projects and ~/.codex/sessions), newest first, each with its conversation's title and color and
 buttons to its previous and next reply, keeping their emoji and LaTeX colors. A sidebar lists
 the conversations. Each block is spoken through edge-tts (Francisca, Antonio...), so its text
@@ -439,7 +439,7 @@ def render(replies):
     body = "\n".join(items) or "<p>No replies yet.</p>"
     voices = "".join(f"<option value='{v}'>{v.split('-')[2].replace('Neural', '').replace('Multilingual', '')}</option>" for v in VOICES)
     return f"""<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>Claude Narrator</title>
+<html lang="en"><head><meta charset="utf-8"><title>Replies Narration</title>
 <style>{PAGE_CSS}</style></head><body>
 <header><div class="hwrap"><div class="line">
 <span class="grp"><label for="speed">Speed</label><input id="speed" type="range" min="0.5" max="3" step="0.05" aria-label="Speed"><span id="speedLabel"></span></span>
