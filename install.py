@@ -1,6 +1,6 @@
 """Install Claude Narrator for this user: edge-tts, plus a VS Code task and a key binding.
 
-    python install.py              install (task "Ouvir Claude" on Ctrl+Alt+O)
+    python install.py              install (task "Claude Narrator" on Ctrl+Alt+O)
     python install.py --key ctrl+shift+alt+n   use another key
     python install.py --uninstall  remove the task and the key binding
 
@@ -14,7 +14,8 @@ import shutil
 import subprocess
 import sys
 
-LABEL = "Ouvir Claude"
+LABEL = "Claude Narrator"
+OLD_LABELS = ("Ouvir Claude",)  # earlier name of the task
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPT = os.path.join(HERE, "narrate.py").replace("\\", "/")
 
@@ -80,7 +81,7 @@ def setup_vscode(user_dir, key, remove):
     tasks_path = os.path.join(user_dir, "tasks.json")
     tasks = load(tasks_path, {"version": "2.0.0", "tasks": []})
     tasks.setdefault("version", "2.0.0")
-    tasks["tasks"] = [t for t in tasks.get("tasks", []) if t.get("label") != LABEL]
+    tasks["tasks"] = [t for t in tasks.get("tasks", []) if t.get("label") not in (LABEL, *OLD_LABELS)]
     if not remove:
         tasks["tasks"].append({
             "label": LABEL,
@@ -93,7 +94,7 @@ def setup_vscode(user_dir, key, remove):
     save(tasks_path, tasks)
 
     keys_path = os.path.join(user_dir, "keybindings.json")
-    keys = [k for k in load(keys_path, []) if k.get("args") != LABEL]
+    keys = [k for k in load(keys_path, []) if k.get("args") not in (LABEL, *OLD_LABELS)]
     if not remove:
         keys.append({"key": key, "command": "workbench.action.tasks.runTask", "args": LABEL})
     save(keys_path, keys)
