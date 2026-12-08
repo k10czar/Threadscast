@@ -1,8 +1,8 @@
-# Claude Narrator
+# Replies Narration
 
 Read and listen to the replies of your coding agents, [Claude Code](https://claude.com/claude-code) and [Codex](https://github.com/openai/codex), in a browser page, with natural voices, adjustable speed and a highlight that follows the reading.
 
-Claude Code's VS Code panel has no read-aloud button. Claude Narrator adds one outside it: a page that lists the replies of every recent conversation, from all your projects and both apps, and reads them aloud.
+Replies Narration gives Claude Code and Codex a shared read-aloud page. It collects replies from recent conversations across your projects.
 
 ## What it does
 
@@ -35,14 +35,14 @@ browser ──GET /────► server reads ~/.claude/projects/*/*.jsonl ─
 Requires Python 3.10+ and, for the shortcut, VS Code.
 
 ```
-git clone https://github.com/k10czar/ClaudeNarrator.git
-cd ClaudeNarrator
+git clone https://github.com/k10czar/RepliesNarration.git
+cd RepliesNarration
 python install.py
 ```
 
 The installer:
 1. installs `edge-tts` with pip;
-2. adds a **user task** "Claude Narrator" to VS Code (`tasks.json`) that runs `narrate.py` from this folder;
+2. adds a **user task** "Replies Narration" to VS Code (`tasks.json`) that runs `narrate.py` from this folder;
 3. binds it to **Ctrl+Alt+O** (`keybindings.json`). Use `--key` to pick another key: `python install.py --key ctrl+shift+alt+n`.
 
 VS Code's files are backed up as `*.bak` before the first change, and the installer drops their comments. Keep the folder where you cloned it, or run the installer again after moving it.
