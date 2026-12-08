@@ -1,9 +1,9 @@
 """Claude Narrator: read and listen to Claude Code's replies, with Microsoft's neural voices.
 
-Run it (VS Code task "Ouvir Claude", Ctrl+Alt+O, set up by install.py) and it starts a small
+Run it (VS Code task "Claude Narrator", Ctrl+Alt+O, set up by install.py) and it starts a small
 local server on 127.0.0.1:8765 (once; later runs reuse it) and opens the page in the browser.
 The page lists the replies of the recently active Claude Code sessions (all projects, read
-from ~/.claude/projects), newest first, each with its conversation's title and color and
+from ~/.claude/projects and ~/.codex/sessions), newest first, each with its conversation's title and color and
 buttons to its previous and next reply, keeping their emoji and LaTeX colors. A sidebar lists
 the conversations. Each block is spoken through edge-tts (Francisca, Antonio...), so its text
 goes to Microsoft's speech service; the next blocks are generated ahead while one plays. The
@@ -11,6 +11,8 @@ audio plays in an <audio> element, so the speed changes live (0.5x to 3x) withou
 The server quits after 2 idle hours, or with: python narrate.py --stop
 """
 import asyncio
+import importlib
+import importlib.util
 import webbrowser
 import glob
 import hashlib
@@ -32,7 +34,6 @@ PORT = 8765
 URL = f"http://127.0.0.1:{PORT}/"
 IDLE_QUIT = 2 * 3600
 VOICES = ["pt-BR-FranciscaNeural", "pt-BR-AntonioNeural", "pt-BR-ThalitaMultilingualNeural"]
-KEEP = 60
 
 LATEX_COLOR = re.compile(r"\$\\color\{([^}]*)\}\{\\text(?:sf)?\{(.*?)\}\}\$")
 LATEX_ANY = re.compile(r"\$([^$\n]*\\[^$\n]*)\$")
@@ -163,34 +164,115 @@ def turns(transcript):
                         texts.append(block["text"])
                         when = entry.get("timestamp", when)
     flush()
-    title = custom or ai or first_prompt or "Conversa sem título"
+    title = custom or ai or first_prompt or "Untitled conversation"
+    project = os.path.basename((project or "").rstrip("\\/")) or "?"
+    return title, project, result
+
+
+CODEX_DIR = os.path.join(HOME, ".codex")
+
+
+def codex_titles():
+    """Codex thread names by session id, from its session index (the last line for an id wins)."""
+    names = {}
+    try:
+        with open(os.path.join(CODEX_DIR, "session_index.jsonl"), encoding="utf-8", errors="replace") as f:
+            for line in f:
+                try:
+                    entry = json.loads(line)
+                except ValueError:
+                    continue
+                if entry.get("thread_name"):
+                    names[entry.get("id")] = entry["thread_name"]
+    except OSError:
+        pass
+    return names
+
+
+def codex_turns(transcript):
+    """A Codex rollout's (title, project, turns), like turns(). A turn runs from task_started to
+    the next one; its text is every assistant message in it (commentary and final answer).
+    Returns None for threads Codex started by itself (reviews, sub-agents)."""
+    result, texts, when = [], [], ""
+    sid = project = first_prompt = None
+
+    def flush():
+        if texts:
+            result.append((when, "\n\n".join(texts)))
+
+    with open(transcript, encoding="utf-8", errors="replace") as f:
+        for line in f:
+            try:
+                entry = json.loads(line)
+            except ValueError:
+                continue
+            kind, payload = entry.get("type"), entry.get("payload") or {}
+            if kind == "session_meta":
+                if payload.get("thread_source", "user") != "user":
+                    return None
+                sid, project = payload.get("id"), payload.get("cwd")
+            elif kind == "response_item" and payload.get("role") == "user" and first_prompt is None:
+                for block in payload.get("content") or []:
+                    text = (block.get("text") or "").strip()
+                    if text and not text.startswith(("<", "# AGENTS.md")):
+                        first_prompt = text.lstrip("\\#* ").splitlines()[0][:60]
+                        break
+            elif kind == "event_msg" and payload.get("type") == "task_started":
+                flush()
+                texts = []
+            elif kind == "response_item" and payload.get("type") == "message" and payload.get("role") == "assistant":
+                for block in payload.get("content") or []:
+                    if block.get("type") == "output_text" and block.get("text", "").strip():
+                        texts.append(block["text"])
+                        when = entry.get("timestamp", when)
+    flush()
+    first_reply = result[0][1].strip().lstrip("#* ").splitlines()[0][:60] if result else None
+    title = codex_titles().get(sid) or first_prompt or first_reply or "Codex conversation"
     project = os.path.basename((project or "").rstrip("\\/")) or "?"
     return title, project, result
 
 
 SESSION_CACHE = {}  # path -> (mtime, parsed)
-RECENT_SESSIONS = 15  # transcripts written most recently, across projects
+RECENT_SESSIONS = 15  # conversations shown: the ones answered most recently, across projects and apps
+PER_SESSION = 10  # latest replies shown per conversation
+CANDIDATES = 50  # transcripts written most recently, read to find those conversations
+
+
+def transcripts():
+    """(path, app) of the most recently written sessions: Claude Code and Codex together."""
+    found = [(p, "claude") for p in glob.glob(os.path.join(HOME, ".claude", "projects", "*", "*.jsonl"))]
+    found += [(p, "codex") for p in glob.glob(os.path.join(CODEX_DIR, "sessions", "*", "*", "*", "*.jsonl"))]
+    found.sort(key=lambda f: os.path.getmtime(f[0]), reverse=True)
+    return found[:CANDIDATES]
 
 
 def recent_replies():
-    """The newest replies across the recently active sessions, newest first. Each reply knows
-    its session and the ids of the session's previous and next replies, for the nav buttons."""
-    files = glob.glob(os.path.join(HOME, ".claude", "projects", "*", "*.jsonl"))
-    files = sorted(files, key=os.path.getmtime, reverse=True)[:RECENT_SESSIONS]
-    replies = []
-    for path in files:
+    """The latest replies of the most recently answered sessions, newest first. Sessions are
+    ranked by their last reply, not by file time: tools touch transcripts without answering.
+    Each reply knows its session and whether its previous and next replies are shown."""
+    sessions = []
+    for path, app in transcripts():
         mtime = os.path.getmtime(path)
         cached = SESSION_CACHE.get(path)
         if not cached or cached[0] != mtime:
-            cached = (mtime, turns(path))
+            try:
+                parsed = turns(path) if app == "claude" else codex_turns(path)
+            except OSError:
+                continue
+            cached = (mtime, parsed)
             SESSION_CACHE[path] = cached
-        title, project, session_turns = cached[1]
+        if not cached[1] or not cached[1][2]:
+            continue  # a Codex thread it started by itself, or no reply yet
+        sessions.append((path, app, cached[1]))
+    sessions.sort(key=lambda s: s[2][2][-1][0], reverse=True)
+    replies = []
+    for path, app, (title, project, session_turns) in sessions[:RECENT_SESSIONS]:
         sid = os.path.splitext(os.path.basename(path))[0]
-        for n, (when, md) in enumerate(session_turns):
-            replies.append({"sid": sid, "n": n, "count": len(session_turns), "title": title,
+        for n in range(max(0, len(session_turns) - PER_SESSION), len(session_turns)):
+            when, md = session_turns[n]
+            replies.append({"sid": sid, "n": n, "count": len(session_turns), "title": title, "app": app,
                             "project": project, "when": when, "md": md})
     replies.sort(key=lambda r: r["when"], reverse=True)
-    replies = replies[:KEEP]
     shown = {(r["sid"], r["n"]) for r in replies}
     for r in replies:
         r["prev"] = (r["sid"], r["n"] - 1) in shown
@@ -198,29 +280,21 @@ def recent_replies():
     return replies
 
 
-# Twelve hues spaced to stay apart (orange, amber, lime, green, teal, cyan, azure, indigo,
-# violet, magenta, rose, red); the page paints them in OKLCH, so each reads equally bright.
-HUE_PALETTE = [25, 55, 95, 145, 175, 200, 225, 260, 290, 320, 345, 5]
+# Twelve hues, listed in the order they are handed out: each next one is as far as possible
+# from those already taken (60 degrees apart for the first six, then the gaps between them),
+# so a few conversations get clearly different colors. Painted in OKLCH, equally bright.
+HUE_ORDER = [25, 205, 145, 325, 85, 265, 55, 235, 175, 355, 115, 295]
 
 
 def hue_slots(replies):
-    """sid -> hue, distinct within the shown sessions. Sessions are ordered by their oldest shown
-    reply (it changes little while new replies arrive, so colors hold between refreshes); each
-    starts at its hashed slot and probes forward to a free one. Past 12 sessions the slot used
-    longest ago (earliest in the order) is reused."""
+    """sid -> hue, distinct within the shown sessions. Sessions take hues in HUE_ORDER, ordered
+    by their oldest shown reply (it changes little while new replies arrive, so colors hold
+    between refreshes). Past 12 sessions the order starts over."""
     oldest = {}
     for r in replies:
         oldest[r["sid"]] = min(r["when"], oldest.get(r["sid"], r["when"]))
-    last_use = {}  # slot -> index of the session that took it last
-    hues = {}
-    for i, sid in enumerate(sorted(oldest, key=lambda s: (oldest[s], s))):
-        start = int(hashlib.sha1(sid.encode()).hexdigest()[:8], 16) % len(HUE_PALETTE)
-        probe = [(start + k) % len(HUE_PALETTE) for k in range(len(HUE_PALETTE))]
-        free = [s for s in probe if s not in last_use]
-        slot = free[0] if free else min(probe, key=lambda s: last_use[s])
-        last_use[slot] = i
-        hues[sid] = HUE_PALETTE[slot]
-    return hues
+    ordered = sorted(oldest, key=lambda s: (oldest[s], s))
+    return {sid: HUE_ORDER[i % len(HUE_ORDER)] for i, sid in enumerate(ordered)}
 
 
 def local_time(stamp):
@@ -231,6 +305,7 @@ def local_time(stamp):
 
 
 PAGE_CSS = r"""
+[hidden] { display:none !important; }
 body { --side:19em; --maxw:min(97vw, calc(var(--side) + 5em + 112ch)); background:#1e1f22; color:#e6e6e6;
   font:clamp(19px, calc(0.5vw + 10px), 30px)/1.6 'Segoe UI',sans-serif; margin:0; }
 body.wide { --maxw:97vw; }
@@ -319,6 +394,13 @@ article li:hover::before { left:-2.4em; }
 code { color:#9fe0ff; } pre { background:#111; padding:.6em; overflow:auto; font-size:.8em; }
 .link { color:#7fb4ff; } strong { color:#fff; }
 table { border-collapse:collapse; margin:.5em 0; font-size:.85em; } th, td { border:1px solid #444; padding:.2em .6em; text-align:left; } th { color:#c9b8ff; }
+.now { gap:.8em; margin-top:.4em; }
+.setup { gap:.6em; margin-top:.4em; padding:.4em .8em; border-radius:6px; background:#4a3a1a; color:#ffe2a8; }
+.setup button { background:#d08a20; color:#fff; border:0; border-radius:6px; padding:.15em .8em; cursor:pointer; font:inherit; }
+.setup code { color:#fff; }
+.now #pp { font-size:1.1em; min-width:2.4em; background:oklch(45% .12 var(--hue)); color:#fff; border:0; border-radius:6px; cursor:pointer; padding:.1em .5em; }
+.now .nt { color:oklch(80% .13 var(--hue)); font-weight:600; cursor:pointer; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:40em; }
+.now .nr, .now .nb { color:#a0a0a8; font-variant-numeric:tabular-nums; }
 article .reading { background:oklch(34% .07 var(--hue) / .75); box-shadow:-.5em 0 0 0 oklch(75% .15 var(--hue)), 0 0 0 .25em oklch(34% .07 var(--hue) / .75); border-radius:4px; color:#fff; }
 """
 
@@ -335,36 +417,42 @@ def render(replies):
     items = []
     for r in replies:
         if r["n"] == 0:
-            off = "Primeira resposta desta conversa"
+            off = "First reply of this conversation"
         else:
-            off = f"Anteriores fora da lista ({r['n']})"
-        older = nav_button("old", "▼ anterior", f"{r['sid']}-{r['n'] - 1}" if r["prev"] else "", off,
-                           "Resposta anterior desta conversa")
-        newer = nav_button("new", "▲ próxima", f"{r['sid']}-{r['n'] + 1}" if r["next"] else "",
-                           "Esta é a última resposta da lista", "Próxima resposta desta conversa")
+            off = f"Earlier replies not listed ({r['n']})"
+        older = nav_button("old", "▼ previous", f"{r['sid']}-{r['n'] - 1}" if r["prev"] else "", off,
+                           "Previous reply of this conversation")
+        newer = nav_button("new", "▲ next", f"{r['sid']}-{r['n'] + 1}" if r["next"] else "",
+                           "Latest reply listed", "Next reply of this conversation")
         items.append(
             f"<article id='{r['sid']}-{r['n']}' style='--hue:{hues[r['sid']]}' data-sid='{r['sid']}' "
-            f"data-title='{html.escape(r['title'], quote=True)}' data-proj='{html.escape(r['project'], quote=True)}' "
-            f"data-count='{r['count']}'>"
-            f"<div class='ch'><button class='say' title='Ouvir do começo' aria-label='Ler resposta'>🔊</button>"
+            f"data-title='{html.escape(r['title'], quote=True)}' "
+            f"data-proj='{'Codex · ' if r['app'] == 'codex' else ''}{html.escape(r['project'], quote=True)}' "
+            f"data-count='{r['count']}' data-n='{r['n'] + 1}' data-app='{r['app']}'>"
+            f"<div class='ch'><button class='say' title='Read from the top' aria-label='Read reply'>🔊</button>"
             f"<span class='title'>{html.escape(r['title'])}</span>"
-            f"<span class='proj'>{html.escape(r['project'])}</span>"
-            f"<span class='pos'>resposta {r['n'] + 1} de {r['count']}</span><span class='sp'></span>"
+            f"<span class='proj'>{'Codex · ' if r['app'] == 'codex' else ''}{html.escape(r['project'])}</span>"
+            f"<span class='pos'>reply {r['n'] + 1} of {r['count']}</span><span class='sp'></span>"
             f"<span class='when'>{html.escape(local_time(r['when']))}</span>{older}{newer}</div>"
             f"{to_html(r['md'])}</article>"
         )
-    body = "\n".join(items) or "<p>Nenhuma resposta ainda.</p>"
+    body = "\n".join(items) or "<p>No replies yet.</p>"
     voices = "".join(f"<option value='{v}'>{v.split('-')[2].replace('Neural', '').replace('Multilingual', '')}</option>" for v in VOICES)
     return f"""<!DOCTYPE html>
-<html lang="pt-BR"><head><meta charset="utf-8"><title>Narração do Claude</title>
+<html lang="en"><head><meta charset="utf-8"><title>Claude Narrator</title>
 <style>{PAGE_CSS}</style></head><body>
 <header><div class="hwrap"><div class="line">
-<span class="grp"><label for="speed">Velocidade</label><input id="speed" type="range" min="0.5" max="3" step="0.05" aria-label="Velocidade"><span id="speedLabel"></span></span>
+<span class="grp"><label for="speed">Speed</label><input id="speed" type="range" min="0.5" max="3" step="0.05" aria-label="Speed"><span id="speedLabel"></span></span>
 <span class="grp seg"><button data-rate="1">1x</button><button data-rate="1.25">1,25x</button><button data-rate="1.5">1,5x</button><button data-rate="1.75">1,75x</button><button data-rate="2">2x</button></span>
-<span class="grp"><label for="voice">Voz</label><select id="voice" aria-label="Voz">{voices}</select></span>
-<span class="grp"><button id="refresh" title="Buscar respostas novas sem recarregar">🔄 Atualizar</button><button id="wide" title="Texto sem limite de largura">↔ Largura total</button><span id="status"></span></span>
-<span class="hints" title="Espaço pausa · Esc para · j/k cartão seguinte/anterior · [ ] resposta anterior/próxima da conversa · l lê o cartão do topo · + - velocidade · clique num parágrafo para ler dali"><kbd>Espaço</kbd> pausa · <kbd>Esc</kbd> para · <kbd>j</kbd><kbd>k</kbd> cartões · <kbd>[</kbd><kbd>]</kbd> conversa · <kbd>l</kbd> ler</span>
-</div></div></header>
+<span class="grp"><label for="voice">Voice</label><select id="voice" aria-label="Voice">{voices}</select></span>
+<span class="grp"><button id="refresh" title="Bring in new replies without reloading (R)">🔄 Refresh</button><button id="wide" title="Let the text use the full width">↔ Full width</button><span id="status"></span></span>
+<span class="hints" title="Space pause · Esc stop · j/k next/previous card · [ ] previous/next reply of the conversation · l read the top card · + - speed · click a paragraph to read from there"><kbd>Space</kbd> pause · <kbd>Esc</kbd> stop · <kbd>j</kbd><kbd>k</kbd> cards · <kbd>[</kbd><kbd>]</kbd> conversation · <kbd>l</kbd> read</span>
+</div>
+<div class="line setup" id="setup" hidden>⚠ <b>edge-tts is not installed</b>: the page works, but it cannot speak.
+<button id="install">Install it now</button> <span class="manual">or run <code>{html.escape(PIP_CMD)}</code> and press F5</span> <span id="installMsg"></span></div>
+<div class="line now" id="now" hidden><button id="pp" title="Pause or resume (Space)" aria-label="Pause or resume">⏸</button>
+<span class="nt"></span><span class="nr"></span><span class="nb"></span></div>
+</div></header>
 <div class="layout"><aside id="side"></aside>
 <main id="list">
 {body}
@@ -385,7 +473,39 @@ const voiceSel = document.getElementById('voice'), status = document.getElementB
 const list = document.getElementById('list'), refreshBtn = document.getElementById('refresh');
 const side = document.getElementById('side'), wideBtn = document.getElementById('wide');
 const cache = new Map();
-const PREFETCH = 4;  // blocks generated ahead of the one playing
+const PREFETCH = 4;  // at most this many blocks generated ahead of the one playing
+const nowBar = document.getElementById('now'), ppBtn = document.getElementById('pp');
+let nowArticle = null;
+// Generate the blocks after the current one, one at a time, up to PREFETCH ahead. Called each
+// time a block starts playing: cached ones resolve at once, so only the farthest is new.
+async function queueAhead(mine, blocks, from) {
+  for (let k = from; k < Math.min(from + PREFETCH, blocks.length); k++) {
+    if (mine !== run) return;
+    try { await audioFor(spoken(blocks[k])); } catch (e) { return; }
+  }
+}
+function showNow(article, i, total) {
+  nowArticle = article;
+  nowBar.hidden = false;
+  nowBar.style.setProperty('--hue', article.style.getPropertyValue('--hue'));
+  nowBar.querySelector('.nt').textContent = article.dataset.title;
+  nowBar.querySelector('.nr').textContent = `reply ${article.dataset.n} of ${article.dataset.count}`;
+  nowBar.querySelector('.nb').textContent = `part ${i} of ${total}`;
+}
+nowBar.querySelector('.nt').onclick = () => nowArticle && goTo(document.querySelector('.reading') || nowArticle);
+// edge-tts missing: show the bar; the button asks the server to pip install it.
+const setupBar = document.getElementById('setup'), installMsg = document.getElementById('installMsg');
+fetch('/health', { cache: 'no-store' }).then(r => r.json()).then(h => { setupBar.hidden = h.edge_tts; }).catch(() => {});
+document.getElementById('install').onclick = async e => {
+  e.target.disabled = true; installMsg.textContent = 'installing...';
+  try {
+    const r = await (await fetch('/install', { method: 'POST' })).json();
+    installMsg.textContent = r.ok ? 'installed: ready to speak' : 'failed: ' + r.log;
+    if (r.ok) setTimeout(() => { setupBar.hidden = true; }, 2500);
+  } catch (err) { installMsg.textContent = 'failed: server not answering'; }
+  e.target.disabled = false;
+};
+ppBtn.onclick = () => { if (player.src) player.paused ? player.play() : player.pause(); };
 let run = 0;
 let rate = parseFloat(localStorage.getItem('rate') || '1');
 voiceSel.value = localStorage.getItem('voice') || voiceSel.options[0].value;
@@ -432,13 +552,17 @@ function spoken(el) {
   return text.replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}\u{20E3}]/gu, '').replace(/\s+/g, ' ').trim();
 }
 // The active button shows what a click does now: pause while playing, play while paused.
-function sayIcons() { document.querySelectorAll('.say.on').forEach(b => b.textContent = player.paused ? '▶' : '⏸'); }
+function sayIcons() {
+  const icon = player.paused ? '▶' : '⏸';
+  document.querySelectorAll('.say.on').forEach(b => b.textContent = icon);
+  ppBtn.textContent = icon;
+}
 player.onplay = sayIcons; player.onpause = sayIcons;
 function clearMarks() {
   document.querySelectorAll('.reading').forEach(e => e.classList.remove('reading'));
   document.querySelectorAll('.say.on').forEach(b => { b.classList.remove('on'); b.textContent = '🔊'; });
 }
-function stop() { run++; player.pause(); player.removeAttribute('src'); clearMarks(); status.textContent = ''; }
+function stop() { run++; player.pause(); player.removeAttribute('src'); clearMarks(); status.textContent = ''; nowBar.hidden = true; nowArticle = null; }
 
 function readFrom(article, startEl) {
   stop();
@@ -446,23 +570,22 @@ function readFrom(article, startEl) {
   const blocks = [...article.querySelectorAll('h2,h3,h4,p,li,tr')].filter(e => spoken(e));
   let i = Math.max(0, blocks.indexOf(startEl));
   const button = article.querySelector('.say');
-  const short = (article.dataset.title || '').slice(0, 32);
   button.classList.add('on'); button.textContent = '⏸';
   const next = async () => {
     if (mine !== run) return;
     document.querySelectorAll('.reading').forEach(e => e.classList.remove('reading'));
-    if (i >= blocks.length) { clearMarks(); status.textContent = ''; return; }
+    if (i >= blocks.length) { clearMarks(); status.textContent = ''; nowBar.hidden = true; return; }
     const el = blocks[i++];
     el.classList.add('reading'); el.scrollIntoView({ block: 'center', behavior: 'smooth' });
-    // Pre-bake: ask for the next blocks' audio now, so it is ready when their turn comes.
-    for (let k = i; k < Math.min(i + PREFETCH, blocks.length); k++) audioFor(spoken(blocks[k])).catch(() => {});
+    showNow(article, i, blocks.length);
     let url;
-    try { status.textContent = `Lendo ${i}/${blocks.length} · ${short}`; url = await audioFor(spoken(el)); }
-    catch (e) { status.textContent = 'sem áudio (servidor ou internet?)'; setTimeout(next, 800); return; }
+    try { status.textContent = ''; url = await audioFor(spoken(el)); }
+    catch (e) { status.textContent = 'no audio (server or internet down?)'; setTimeout(next, 800); return; }
     if (mine !== run) return;
     player.src = url; player.defaultPlaybackRate = rate; player.playbackRate = rate;
     player.onended = next;
     player.play();
+    queueAhead(mine, blocks, i);  // only once this block plays, so the first click is not slowed
   };
   next();
 }
@@ -524,7 +647,7 @@ function buildSide() {
     a.classList.toggle('hid', hidden.has(a.dataset.sid));
     seen.observe(a);
   });
-  side.innerHTML = `<div class="head">${groups.size} conversas · clique para ciclar as respostas</div>`;
+  side.innerHTML = `<div class="head">${groups.size} conversations · click to cycle through replies</div>`;
   groups.forEach((g, sid) => {
     const item = document.createElement('div');
     item.className = 'ci' + (hidden.has(sid) ? ' off' : '');
@@ -533,9 +656,9 @@ function buildSide() {
     item.style.setProperty('--p', cycle[sid] ? Math.min(cycle[sid], g.cards.length) / g.cards.length : 0);
     const pos = cycle[sid] ? `${cycle[sid]}/${g.cards.length}` : `${g.cards.length}`;
     item.innerHTML = `<span class="t"><span class="tt"></span><span class="p"></span></span>`
-      + `<span class="n" title="respostas na página (de ${g.total} na conversa)">${pos}</span>`
-      + `<button class="eye" aria-label="${hidden.has(sid) ? 'Mostrar conversa' : 'Esconder conversa'}" aria-pressed="${hidden.has(sid)}"`
-      + ` title="Esconder ou mostrar esta conversa">${hidden.has(sid) ? EYE_OFF : EYE_ON}</button>`;
+      + `<span class="n" title="replies on the page (of ${g.total} in the conversation)">${pos}</span>`
+      + `<button class="eye" aria-label="${hidden.has(sid) ? 'Show conversation' : 'Hide conversation'}" aria-pressed="${hidden.has(sid)}"`
+      + ` title="Hide or show this conversation">${hidden.has(sid) ? EYE_OFF : EYE_ON}</button>`;
     item.querySelector('.tt').textContent = g.title;
     item.querySelector('.p').textContent = g.proj;
     item.onclick = () => {
@@ -594,9 +717,9 @@ async function refresh() {
     if (anchor && document.contains(anchor)) window.scrollBy(0, anchor.getBoundingClientRect().top - before);
     stamp = (await (await fetch('/stamp', { cache: 'no-store' })).json()).stamp;
     if (!reading) status.textContent = '';
-  } catch (e) { status.textContent = 'não consegui atualizar (servidor desligado?)'; }
+  } catch (e) { status.textContent = 'could not refresh (server stopped?)'; }
   buildSide();
-  refreshBtn.disabled = false; refreshBtn.textContent = '🔄 Atualizar'; refreshBtn.classList.remove('new');
+  refreshBtn.disabled = false; refreshBtn.textContent = '🔄 Refresh'; refreshBtn.classList.remove('new');
 }
 refreshBtn.onclick = refresh;
 async function check() {
@@ -607,7 +730,7 @@ async function check() {
       const ids = new Set([...list.querySelectorAll('article')].map(a => a.id));
       refreshBtn.classList.add('new');
       const n = s.split(',').filter(id => id.includes('-') && !ids.has(id)).length;
-      refreshBtn.textContent = n ? `🔄 ${n} nova${n > 1 ? 's' : ''}` : '🔄 Atualizar';
+      refreshBtn.textContent = n ? `🔄 ${n} new` : '🔄 Refresh';
     }
   } catch (e) {}
 }
@@ -642,6 +765,13 @@ document.addEventListener('keydown', e => {
 """
 
 
+PIP_CMD = "python -m pip install edge-tts"
+
+
+def edge_tts_ready():
+    return importlib.util.find_spec("edge_tts") is not None
+
+
 async def _speak(text, voice):
     import edge_tts
     data = bytearray()
@@ -674,6 +804,8 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, "text/plain", b"bye")
             threading.Thread(target=lambda: (time.sleep(0.2), os._exit(0)), daemon=True).start()
             return
+        if self.path == "/health":
+            return self._send(200, "application/json", json.dumps({"edge_tts": edge_tts_ready()}).encode())
         if self.path == "/ping":
             return self._send(200, "text/plain", b"narrate")
         if self.path == "/stamp":
@@ -686,6 +818,13 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         global last_hit
         last_hit = time.time()
+        if self.path == "/install":
+            proc = subprocess.run([sys.executable, "-m", "pip", "install", "--upgrade", "edge-tts"],
+                                  capture_output=True, text=True, creationflags=0x08000000 if os.name == "nt" else 0)
+            importlib.invalidate_caches()
+            ok = proc.returncode == 0 and edge_tts_ready()
+            log = "" if ok else (proc.stderr or proc.stdout)[-400:]
+            return self._send(200, "application/json", json.dumps({"ok": ok, "log": log}).encode())
         try:
             req = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
             voice = req["voice"] if req.get("voice") in VOICES else VOICES[0]
