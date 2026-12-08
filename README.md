@@ -1,21 +1,21 @@
-# Replies Narration
+# 🎧 Replies Narration
 
 Read and listen to the replies of your coding agents, [Claude Code](https://claude.com/claude-code) and [Codex](https://github.com/openai/codex), in a browser page, with natural voices, adjustable speed and a highlight that follows the reading.
 
 Replies Narration gives Claude Code and Codex a shared read-aloud page. It collects replies from recent conversations across your projects.
 
-## What it does
+## ✨ What it does
 
-- **All your conversations in one page.** The 15 most recently answered conversations, with their latest 10 replies each, newest first, as cards in each conversation's own color, with its title (the same as the panel's tab), project, and *reply N of M*. Codex conversations are marked *Codex*.
-- **Navigation.** *▼ previous / ▲ next* buttons jump within a conversation. A sidebar lists the conversations: a click cycles through one conversation's replies, and the eye hides it.
-- **Same look as the panel.** Emoji, colored words (the `$\color{...}{...}$` LaTeX the panel renders), bold, code and tables are kept. The voice skips the emoji.
-- **Narration.** 🔊 reads a reply from the top, and a click on any paragraph starts reading there. The block being read is highlighted, and a bar under the toolbar shows a play/pause button, the conversation, *reply N of M* and *part N of M*. Space pauses and Esc stops.
-- **Speed from 0.5× to 3×,** with a slider and presets. The speed changes live, without restarting the sentence.
-- **No waiting between sentences.** While a block plays, the next ones are generated one at a time, up to 4 ahead.
-- **New replies without reloading.** Every 15 s the 🔄 button turns green with the number of new replies. A click (or R) brings them in without stopping the voice. F5 works too.
-- **Missing edge-tts?** The page says so and offers an *Install it now* button, which runs `pip install edge-tts` for the server's Python.
+- 💬 **All your conversations in one page.** The 15 most recently answered conversations, with their latest 10 replies each, newest first, as cards in each conversation's own color, with its title (the same as the panel's tab), project, and *reply N of M*. Codex conversations are marked *Codex*.
+- 🧭 **Navigation.** *▼ previous / ▲ next* buttons jump within a conversation. A sidebar lists the conversations: a click cycles through one conversation's replies, and the eye hides it.
+- 🎨 **Same look as the panel.** Emoji, colored words (the `$\color{...}{...}$` LaTeX the panel renders), bold, code and tables are kept. The voice skips the emoji.
+- 🔊 **Narration.** 🔊 reads a reply from the top, and a click on any paragraph starts reading there. The block being read is highlighted, and a bar under the toolbar shows a play/pause button, the conversation, *reply N of M* and *part N of M*. Space pauses and Esc stops.
+- ⏩ **Speed from 0.5× to 3×,** with a slider and presets. The speed changes live, without restarting the sentence.
+- ⚡ **No waiting between sentences.** While a block plays, the next ones are generated one at a time, up to 4 ahead.
+- 🔄 **New replies without reloading.** Every 15 s the 🔄 button turns green with the number of new replies. A click (or R) brings them in without stopping the voice. F5 works too.
+- ⚠️ **Missing edge-tts?** The page says so and offers an *Install it now* button, which runs `pip install edge-tts` for the server's Python.
 
-## How it works
+## ⚙️ How it works
 
 ```
 Ctrl+Alt+O (VS Code task) ──► narrate.py ──► starts the local server if it is not running
@@ -28,9 +28,9 @@ browser ──GET /────► server reads ~/.claude/projects/*/*.jsonl ─
 
 - Claude Code writes every conversation to `~/.claude/projects/<project>/<session>.jsonl`, and Codex to `~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl` (titles from `~/.codex/session_index.jsonl`). The server reads those files when the page loads, so every project shows up with no configuration. There is no list of *open* tabs in either app, so the page shows the conversations answered most recently. Threads Codex starts by itself (reviews, sub-agents) are skipped. Chats on claude.ai or chatgpt.com live in the cloud and are not listed.
 - The server is one Python file with no framework. It runs hidden, uses about 30 MB, and quits after 2 idle hours. `python narrate.py --stop` stops it right away.
-- **Privacy:** the page and the transcripts stay on your machine, but the text being read is sent to Microsoft's speech service (through [edge-tts](https://github.com/rany2/edge-tts)) to become audio.
+- 🔒 **Privacy:** the page and the transcripts stay on your machine, but the text being read is sent to Microsoft's speech service (through [edge-tts](https://github.com/rany2/edge-tts)) to become audio.
 
-## Install
+## 🚀 Install
 
 Requires Python 3.10+ and, for the shortcut, VS Code.
 
@@ -49,7 +49,7 @@ VS Code's files are backed up as `*.bak` before the first change, and the instal
 
 Without VS Code, run `python narrate.py` from a terminal, a desktop shortcut or any launcher. While the server runs, the page also works as a browser bookmark.
 
-## Use
+## ⌨️ Use
 
 | | |
 |---|---|
@@ -65,7 +65,7 @@ Without VS Code, run `python narrate.py` from a terminal, a desktop shortcut or 
 | sidebar click | cycle through a conversation's replies |
 | 👁 | hide or show a conversation |
 
-## Uninstall
+## 🗑️ Uninstall
 
 ```
 python install.py --uninstall
@@ -73,6 +73,6 @@ python install.py --uninstall
 
 This removes the task and the key binding and stops the server. `pip uninstall edge-tts` removes the voice package.
 
-## Settings
+## 🎛️ Settings
 
 At the top of `narrate.py`: `PORT`, `VOICES` (any [edge-tts voice](https://github.com/rany2/edge-tts#changing-the-voice): `edge-tts --list-voices`), `RECENT_SESSIONS` (conversations shown), `PER_SESSION` (replies per conversation), `IDLE_QUIT`. In the page's JS: `PREFETCH` (blocks generated ahead).
