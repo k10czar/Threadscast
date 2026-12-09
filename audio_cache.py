@@ -15,6 +15,10 @@ class AudioCache:
         self._last_played = None
         self._lock = Lock()
 
+    def snapshot(self):
+        with self._lock:
+            return {"ready": list(self._clips), "pending": list(self._pending)}
+
     def _remove(self, key):
         self._bytes -= len(self._clips.pop(key))
 

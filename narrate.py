@@ -41,6 +41,7 @@ VOICES = ["pt-BR-FranciscaNeural", "pt-BR-AntonioNeural", "pt-BR-ThalitaMultilin
 
 STATIC_FILES = {
     "/app.css": ("assets/app.css", "text/css; charset=utf-8"),
+    "/audio-buffer.js": ("assets/audio-buffer.js", "text/javascript; charset=utf-8"),
     "/source-icons.svg": ("source-icons.svg", "image/svg+xml"),
     "/voice-flags.woff2": ("assets/TwemojiCountryFlags.woff2", "font/woff2"),
     "/dm-sans.woff2": ("assets/DMSans-Latin.woff2", "font/woff2"),
@@ -389,8 +390,9 @@ def render(replies):
                            "Previous reply of this conversation")
         newer = nav_button("new", "▲ next", f"{r['sid']}-{r['n'] + 1}" if r["next"] else "",
                            "Latest reply listed", "Next reply of this conversation")
+        revision = hashlib.sha1(json.dumps(r, sort_keys=True).encode()).hexdigest()[:16]
         items.append(
-            f"<article id='{r['sid']}-{r['n']}' style='--hue:{hues[r['sid']]}' data-sid='{r['sid']}' "
+            f"<article id='{r['sid']}-{r['n']}' style='--hue:{hues[r['sid']]}' data-sid='{r['sid']}' data-revision='{revision}' "
             f"data-title='{html.escape(r['title'], quote=True)}' "
             f"data-proj='{html.escape(r['project'], quote=True)}' "
             f"data-count='{r['count']}' data-n='{r['n'] + 1}' data-app='{r['app']}'>"
@@ -400,6 +402,7 @@ def render(replies):
             f"<span class='proj'>{html.escape(r['project'])}</span>"
             f"<span class='pos'>reply {r['n'] + 1} of {r['count']}</span><span class='sp'></span>"
             f"<span class='when'>{html.escape(local_time(r['when']))}</span>"
+            f"<button type='button' class='buffer-reply'>Buffer</button>"
             f"<span class='nav-pair'>{older}{newer}</span></div>"
             f"{to_html(r['md'])}</article>"
         )
@@ -433,6 +436,10 @@ applyTheme(savedTheme());
 <button id="install">Install it now</button> <span class="manual">or run <code>{html.escape(PIP_CMD)}</code> and press F5</span> <span id="installMsg"></span></div>
 <div class="line now" id="now" hidden><button id="pp" title="Pause or resume (Space)" aria-label="Pause or resume">⏸</button>
 <span class="nt"></span><span class="nr"></span><span class="nb"></span></div>
+<div class="line buffer-panel" id="buffer-panel" hidden>
+<span role="status"><span class="buffer-summary"></span><span class="buffer-current"></span></span>
+<button type="button" id="cancel-buffer" hidden>Cancel buffer</button>
+</div>
 </div></header>
 <div class="layout"><aside id="side">
 <div class="sources" role="group" aria-label="Reply sources">{sources}</div>
@@ -445,6 +452,7 @@ applyTheme(savedTheme());
 </main></div>
 <audio id="player"></audio>
 <script>{SPEAKER_JS}{USAGE_JS}</script>
+<script src="/audio-buffer.js"></script>
 </body></html>"""
 
 
@@ -464,10 +472,13 @@ const nowBar = document.getElementById('now'), ppBtn = document.getElementById('
 let nowArticle = null;
 // Generate the blocks after the current one, one at a time, up to PREFETCH ahead. Called each
 // time a block starts playing: cached ones resolve at once, so only the farthest is new.
-async function queueAhead(mine, blocks, from) {
+let prefetchRun = 0;
+async function queueAhead(mine, article, blocks, from) {
+  const ahead = ++prefetchRun, voice = voiceSel.value;
   for (let k = from; k < Math.min(from + PREFETCH, blocks.length); k++) {
-    if (mine !== run) return;
-    try { await audioFor(spoken(blocks[k]), true); } catch (e) { return; }
+    if (mine !== run || ahead !== prefetchRun || voice !== voiceSel.value) return;
+    try { await audioFor(spoken(blocks[k]), true, blockLabel(article, k), voice); }
+    catch (e) { return; }
   }
 }
 function showNow(article, i, total) {
@@ -534,16 +545,13 @@ slider.oninput = () => setRate(parseFloat(slider.value));
 document.querySelectorAll('header button[data-rate]').forEach(b => b.onclick = () => setRate(parseFloat(b.dataset.rate)));
 voiceSel.onchange = () => localStorage.setItem('voice', voiceSel.value);
 
-async function audioFor(text, prefetch = false) {
-  const response = await fetch('/tts', { method: 'POST',
-    body: JSON.stringify({ voice: voiceSel.value, text, prefetch }) });
-  if (!response.ok) throw new Error(response.status);
-  if (!prefetch) return response.blob();
-}
 // What gets spoken: the block's text without emoji; a table row reads its cells in order.
 function spoken(el) {
   const text = el.tagName === 'TR' ? [...el.cells].map(c => c.innerText).join(', ') : el.innerText;
   return text.replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}\u{20E3}]/gu, '').replace(/\s+/g, ' ').trim();
+}
+function speechBlocks(article) {
+  return [...article.querySelectorAll('h2,h3,h4,p,li,tr')].filter(el => spoken(el));
 }
 // The active button shows what a click does now: pause while playing, play while paused.
 function sayIcons() {
@@ -569,7 +577,7 @@ function stop() { run++; releaseAudio(); clearMarks(); status.textContent = ''; 
 function readFrom(article, startEl) {
   stop();
   const mine = run;
-  const blocks = [...article.querySelectorAll('h2,h3,h4,p,li,tr')].filter(e => spoken(e));
+  const blocks = speechBlocks(article);
   let i = Math.max(0, blocks.indexOf(startEl));
   const button = article.querySelector('.say');
   button.classList.add('on'); button.textContent = '⏸';
@@ -582,7 +590,7 @@ function readFrom(article, startEl) {
     el.classList.add('reading'); el.scrollIntoView({ block: 'center', behavior: 'smooth' });
     showNow(article, i, blocks.length);
     let audio;
-    try { status.textContent = ''; audio = await audioFor(spoken(el)); }
+    try { status.textContent = ''; audio = await audioFor(spoken(el), false, blockLabel(article, i - 1)); }
     catch (e) {
       if (mine === run) {
         status.textContent = 'no audio (server or internet down?)';
@@ -598,7 +606,7 @@ function readFrom(article, startEl) {
       stop();
       status.textContent = 'could not play audio';
     });
-    queueAhead(mine, blocks, i);  // only once this block plays, so the first click is not slowed
+    queueAhead(mine, article, blocks, i);  // only once this block plays, so the first click is not slowed
   };
   next();
 }
@@ -616,6 +624,10 @@ function bindNav(root) {
   });
 }
 function bind(root) {
+  root.querySelectorAll('.buffer-reply').forEach(button => button.onclick = () => {
+    const article = button.closest('article');
+    bufferReplies([article], article.dataset.title + ' · reply ' + article.dataset.n);
+  });
   root.querySelectorAll('.say').forEach(b => b.onclick = e => {
     e.stopPropagation();
     if (b.classList.contains('on')) stop(); else readFrom(b.closest('article'), null);
@@ -689,6 +701,7 @@ function buildSide() {
     item.innerHTML = `<svg class="watermark" aria-hidden="true"><use href="/source-icons.svg#${vendorMarks[g.app]}"></use></svg>`
       + `<span class="t"><span class="tt"></span><span class="p"></span></span>`
       + `<span class="n" title="replies on the page (of ${g.total} in the conversation)">${pos}</span>`
+      + '<button type="button" class="buffer-group" aria-label="Buffer shown replies" disabled>↓</button>'
       + `<button class="eye" aria-label="${hidden.has(sid) ? 'Show conversation' : 'Hide conversation'}" aria-pressed="${hidden.has(sid)}"`
       + ` title="Hide or show this conversation">${hidden.has(sid) ? EYE_OFF : EYE_ON}</button>`;
     item.querySelector('.tt').textContent = g.title;
@@ -707,6 +720,10 @@ function buildSide() {
       item.style.setProperty('--p', (i + 1) / g.cards.length);
     };
     item.onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === item) { e.preventDefault(); item.onclick(); } };
+    item.querySelector('.buffer-group').onclick = e => {
+      e.stopPropagation();
+      bufferReplies(g.cards.filter(card => !card.classList.contains('hid')), g.title);
+    };
     item.querySelector('.eye').onclick = e => {
       e.stopPropagation();
       hidden.has(sid) ? hidden.delete(sid) : hidden.add(sid);
@@ -716,6 +733,7 @@ function buildSide() {
     conversations.append(item);
   });
   markCur();
+  document.dispatchEvent(new Event('replies-updated'));
 }
 sourceButtons.forEach(button => {
   const app = button.dataset.source;
@@ -751,7 +769,7 @@ async function refresh() {
       } else {
         // Hues are assigned across the shown sessions, so a new session can shift them: follow the server.
         old.style.setProperty('--hue', card.style.getPropertyValue('--hue'));
-        if (old !== reading && old.innerHTML !== card.innerHTML) {
+        if (old !== reading && old.dataset.revision !== card.dataset.revision) {
           old.replaceWith(card); bind(card);
         } else if (old === reading) {
           const nav = card.querySelector('.nav-pair');
@@ -923,6 +941,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, "text/plain", b"narrate")
         if self.path == "/usage":
             return self._send(200, "application/json", json.dumps(usage_snapshot()).encode())
+        if self.path == "/audio-cache":
+            return self._send(200, "application/json", json.dumps(AUDIO_CACHE.snapshot()).encode())
         if self.path in STATIC_FILES:
             filename, content_type = STATIC_FILES[self.path]
             path = os.path.join(os.path.dirname(__file__), filename)
