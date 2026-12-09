@@ -9,7 +9,7 @@
   unicode-range:U+1F1E6-1F1FF;
 }
 
-:root { color-scheme:dark; background:#10131b; }
+:root { color-scheme:dark; background:#05070b; }
 [hidden] { display:none !important; }
 body {
   --side:clamp(16rem, 20vw, 25rem);
@@ -21,8 +21,8 @@ body {
   --control:#272e3d;
   --control-hover:#343d50;
   min-height:100vh; margin:0; isolation:isolate;
-  background:radial-gradient(ellipse at 86% 10%, #283044 0%, transparent 53%),
-    radial-gradient(ellipse at 2% 76%, #1f2436 0%, transparent 57%), #10131b;
+  background:radial-gradient(ellipse at 88% 0%, #181e2a 0%, transparent 58%),
+    linear-gradient(155deg, #10131c 0%, #090c13 55%, #05070b 100%);
   background-attachment:fixed;
   color:var(--fg);
   font:clamp(17px, calc(.48vw + 10px), 30px)/1.62 "DM Sans", "Segoe UI", sans-serif;
