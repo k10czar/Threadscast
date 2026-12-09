@@ -37,7 +37,11 @@ HOME = os.path.expanduser("~")
 PORT = 8765
 URL = f"http://127.0.0.1:{PORT}/"
 IDLE_QUIT = 2 * 3600
-VOICES = ["pt-BR-FranciscaNeural", "pt-BR-AntonioNeural", "pt-BR-ThalitaMultilingualNeural"]
+VOICES = ["pt-BR-FranciscaNeural", "pt-BR-AntonioNeural", "pt-BR-ThalitaMultilingualNeural",
+          # English: the multilingual US voices also read the odd Portuguese word well.
+          "en-US-AvaMultilingualNeural", "en-US-AndrewMultilingualNeural",
+          "en-US-EmmaMultilingualNeural", "en-US-BrianMultilingualNeural",
+          "en-GB-SoniaNeural", "en-GB-RyanNeural"]
 
 # Transcript timestamps are UTC ISO strings ending in Z, so this compares as text.
 OPENED_AT = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
