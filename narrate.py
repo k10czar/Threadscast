@@ -44,7 +44,7 @@ STATIC_FILES = {
     "/voice-flags.woff2": ("assets/TwemojiCountryFlags.woff2", "font/woff2"),
     "/dm-sans.woff2": ("assets/DMSans-Latin.woff2", "font/woff2"),
     "/spectral.woff2": ("assets/Spectral-Semibold-Latin.woff2", "font/woff2"),
-    "/orbit-earth.webp": ("assets/orbit-earth.webp", "image/webp"),
+    "/orbit-earth-alpha.webp": ("assets/orbit-earth-alpha.webp", "image/webp"),
 }
 
 LATEX_COLOR = re.compile(r"\$\\color\{([^}]*)\}\{\\text(?:sf)?\{(.*?)\}\}\$")
@@ -414,6 +414,7 @@ def render(replies):
 <title>Replies Narration</title>
 <script>if (localStorage.getItem('theme') === 'orbit') document.documentElement.dataset.theme = 'orbit';</script>
 <link rel="stylesheet" href="/app.css"></head><body>
+<div class="orbit-scene" aria-hidden="true"></div>
 <header><div class="hwrap"><div class="line">
 <span class="grp"><label for="speed">Speed</label><input id="speed" type="range" min="0.5" max="3" step="0.05" aria-label="Speed"><span id="speedLabel"></span></span>
 <span class="grp seg"><button data-rate="1">1x</button><button data-rate="1.25">1,25x</button><button data-rate="1.5">1,5x</button><button data-rate="1.75">1,75x</button><button data-rate="2">2x</button></span>
