@@ -39,8 +39,12 @@ IDLE_QUIT = 2 * 3600
 VOICES = ["pt-BR-FranciscaNeural", "pt-BR-AntonioNeural", "pt-BR-ThalitaMultilingualNeural"]
 
 STATIC_FILES = {
+    "/app.css": ("assets/app.css", "text/css; charset=utf-8"),
     "/source-icons.svg": ("source-icons.svg", "image/svg+xml"),
     "/voice-flags.woff2": ("assets/TwemojiCountryFlags.woff2", "font/woff2"),
+    "/dm-sans.woff2": ("assets/DMSans-Latin.woff2", "font/woff2"),
+    "/spectral.woff2": ("assets/Spectral-Semibold-Latin.woff2", "font/woff2"),
+    "/orbit-earth.webp": ("assets/orbit-earth.webp", "image/webp"),
 }
 
 LATEX_COLOR = re.compile(r"\$\\color\{([^}]*)\}\{\\text(?:sf)?\{(.*?)\}\}\$")
@@ -64,7 +68,7 @@ def inline(text):
     text = re.sub(r"`([^`]+)`", keep_code, text)
     text = html.escape(text, quote=False)
     text = LATEX_COLOR.sub(
-        lambda m: f"<span style=\"color:{html.escape(css_color(m.group(1)))}\">{m.group(2)}</span>", text
+        lambda m: f"<span class=\"reply-color\" style=\"--reply-color:{html.escape(css_color(m.group(1)))}\">{m.group(2)}</span>", text
     )
     text = LATEX_ANY.sub(lambda m: re.sub(r"\\[a-zA-Z]+|[{}]", " ", m.group(1)), text)
     text = LINK.sub(lambda m: f"<span class=\"link\" title=\"{html.escape(m.group(2))}\">{m.group(1)}</span>", text)
@@ -318,147 +322,6 @@ def local_time(stamp):
         return ""
 
 
-PAGE_CSS = r"""
-@font-face {
-  font-family:"Voice Flags"; src:url("/voice-flags.woff2") format("woff2");
-  unicode-range:U+1F1E6-1F1FF;
-}
-[hidden] { display:none !important; }
-body { --side:19em; --maxw:min(97vw, calc(var(--side) + 5em + 112ch)); background:#1e1f22; color:#e6e6e6;
-  font:clamp(19px, calc(0.5vw + 10px), 30px)/1.6 'Segoe UI',sans-serif; margin:0; }
-body.wide { --maxw:97vw; }
-@media (min-width: 200em) { body { --side:22em; } }
-:focus-visible { outline:2px solid #9db7ff; outline-offset:2px; border-radius:4px; }
-article :is(h2,h3,h4,p,li,tr):focus-visible { outline-color:oklch(80% .12 var(--hue)); }
-kbd { font:inherit; font-size:.85em; padding:0 .4em; border:1px solid #555; border-bottom-width:2px; border-radius:4px; color:#ddd; background:#2a2b2f; }
-
-/* header: one toolbar line */
-header { position:sticky; top:0; background:#1e1f22; border-bottom:1px solid #444; z-index:3; color:#b8b8c0; padding:.5em 0; }
-.hwrap { max-width:var(--maxw); margin:0 auto; padding:0 1em; }
-header .line { display:flex; align-items:center; gap:.4em 1em; flex-wrap:wrap; font-size:.85em; }
-.grp { display:inline-flex; align-items:center; gap:.5em; }
-.grp + .grp { padding-left:1em; border-left:1px solid #444; }
-header button, header select { background:#33343a; color:#ddd; border:0; border-radius:6px; padding:.3em .8em; min-height:2em; cursor:pointer; font:inherit; }
-header button:hover, header select:hover { background:#41424b; }
-#voice { font-family:"Voice Flags", "Segoe UI", sans-serif; color-scheme:dark; }
-@supports (appearance: base-select) {
-  #voice, #voice::picker(select) { appearance:base-select; }
-  #voice::picker(select) { background:#27282e; color:#eee; border:1px solid #55565f; border-radius:6px; }
-  #voice optgroup > label { color:#b8b8c0; padding:.3em .65em; }
-  #voice option { padding:.3em .65em; }
-  #voice option:hover, #voice option:focus-visible { background:#41424b; }
-}
-header button.on { background:#6a4fd8; color:#fff; }
-.seg { display:inline-flex; gap:2px; }
-.seg button { border-radius:0; }
-.seg button:first-child { border-radius:6px 0 0 6px; }
-.seg button:last-child { border-radius:0 6px 6px 0; }
-#speed { flex:0 0 14em; width:14em; accent-color:#6a4fd8; }
-#speedLabel { color:#fff; min-width:3.4em; font-variant-numeric:tabular-nums; }
-#status { color:#e0a060; max-width:16em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.hints { margin-left:auto; color:#a0a0a8; }
-#refresh.new { background:#2f7d4f; color:#fff; animation:pulse 2s ease-in-out 3; }
-@keyframes pulse { 50% { box-shadow:0 0 0 4px #2f7d4f55; } }
-@media (prefers-reduced-motion: reduce) { #refresh.new { animation:none; } }
-
-/* layout and sidebar */
-.layout { display:grid; grid-template-columns:minmax(15em, var(--side)) minmax(0, 1fr); gap:2.5em; max-width:var(--maxw); margin:0 auto; padding:0 1em 3em; }
-#side { position:sticky; top:calc(var(--hh, 6em) + .5em); align-self:start; max-height:calc(100vh - var(--hh, 6em) - 1.5em);
-  display:flex; flex-direction:column; gap:.5em; font-size:.85em; padding-top:1em; }
-.conversations { min-height:0; overflow:auto; }
-.usage { padding:.5em .6em; border:1px solid #494a53; border-radius:8px; font-size:.78em; line-height:1.3; }
-.usage h2 { color:#ddd; font-size:1em; margin:0 0 .45em; }
-.usage-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 8em), 1fr)); gap:.55em .75em; }
-.usage-source { min-width:0; }
-.usage-source h3 { font-size:1em; color:#eee; margin:0 0 .4em; }
-.usage-window + .usage-window { margin-top:.5em; }
-.usage-line { display:flex; align-items:baseline; justify-content:space-between; gap:.25em; }
-.usage-value { color:#e0ddff; font-variant-numeric:tabular-nums; font-weight:600; }
-.usage-window meter { display:block; width:100%; height:.65em; margin:.12em 0; }
-.usage-window time { color:#b8b8c0; font-size:.9em; }
-.usage-source[data-stale] .usage-value { color:#e0a060; }
-.usage-source small { display:block; color:#e0a060; margin-top:.45em; font-size:.87em; }
-.sources { display:flex; flex-wrap:wrap; gap:.4em; }
-.sources button { display:inline-flex; align-items:center; gap:.4em; padding:.3em .65em; border:1px solid #65656d;
-  border-radius:6px; background:#33343a; color:#eee; font:inherit; cursor:pointer; }
-.sources button:hover { background:#41424b; }
-.sources button[aria-pressed="false"] { color:#afafb8; background:transparent; border-style:dashed; }
-.sources button[aria-pressed="false"] .source-icon { color:inherit; }
-.source-icon { width:1em; height:1em; flex:none; vertical-align:-.12em; fill:currentColor; }
-.source-icon.claude { color:#efab94; }
-.source-icon.codex { color:#b6b2ff; }
-.source-badge { display:inline-flex; align-items:center; gap:.35em; }
-.ci .source-icon { margin-right:.3em; }
-#empty { margin:1.4em 0; color:#b8b8c0; }
-#side .head { color:#b8b8c0; font-size:.9em; margin-bottom:.5em; }
-article, .ci { border-left:5px solid oklch(68% .15 var(--hue)); background-color:oklch(24% .035 var(--hue) / .55); }
-.ci { display:flex; align-items:center; gap:.5em; padding:.45em .6em; margin:.25em 0; border-radius:0 8px 8px 0; cursor:pointer;
-  background-image:linear-gradient(oklch(68% .15 var(--hue)), oklch(68% .15 var(--hue))); background-size:calc(var(--p, 0) * 100%) 2px;
-  background-repeat:no-repeat; background-position:bottom left; }
-.ci:hover { background-color:oklch(30% .05 var(--hue) / .7); }
-.ci.cur { background-color:oklch(32% .06 var(--hue) / .8); border-left-width:8px; padding-left:calc(.6em - 3px); }
-.ci.cur .tt { font-weight:600; }
-.ci .t { flex:1; min-width:0; line-height:1.3; }
-.ci .tt { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; color:oklch(84% .12 var(--hue)); }
-.ci .p { display:block; color:#b8b8c0; font-size:.85em; }
-.ci .n { min-width:3.2em; text-align:center; padding:.05em .45em; border-radius:99px; background:#ffffff12; color:#ddd; font-variant-numeric:tabular-nums; white-space:nowrap; }
-.ci .eye { display:inline-flex; align-items:center; justify-content:center; width:1.8em; height:1.8em; padding:0; border:0; border-radius:6px; background:none; color:#c8c8d0; cursor:pointer; }
-.ci .eye:hover { background:#ffffff14; }
-.ci.off { opacity:.55; }
-.ci.off .tt { text-decoration:line-through; text-decoration-color:#888; }
-.ci.off .eye { color:#ffb4a0; }
-article.hid { display:none; }
-@media (max-width: 70em) {
-  .layout { grid-template-columns:1fr; gap:0; }
-  #side { top:var(--hh, 6em); z-index:2; max-height:none; background:#1e1f22; padding:.5em 0; }
-  .conversations { display:flex; gap:.5em; overflow-x:auto; }
-  #side .head { display:none; }
-  article { --side-offset:var(--sh, 0px); }
-  .ci { flex:0 0 16em; margin:0; }
-}
-
-/* cards */
-article { border-radius:0 10px 10px 0; padding:.9em 1.4em 1.1em; margin:1.4em 0; scroll-margin-top:calc(var(--hh, 6em) + var(--side-offset, 0px) + 1em); transition:box-shadow .4s; }
-article.flash { box-shadow:0 0 0 2px oklch(75% .15 var(--hue)); }
-article > :not(.ch) { max-width:108ch; }
-body.wide article > * { max-width:none; }
-article > :last-child { margin-bottom:0; }
-.ch { display:flex; align-items:center; gap:.7em; flex-wrap:wrap; margin-bottom:.4em; padding-bottom:.4em; border-bottom:1px solid oklch(40% .03 var(--hue) / .6); }
-.ch .title { font-size:1.3em; font-weight:650; letter-spacing:.005em; color:oklch(84% .12 var(--hue)); }
-.ch .proj { color:#b8b8c0; font-size:.8em; padding:.05em .5em; border:1px solid #4a4a52; border-radius:99px; }
-.ch .pos { color:#c8c8d0; font-size:.8em; font-variant-numeric:tabular-nums; }
-.ch .sp { flex:1; }
-.ch .when { color:#a0a0a8; font-size:.8em; font-variant-numeric:tabular-nums; }
-.say { background:#333; color:#fff; border:0; border-radius:6px; font-size:1.1em; cursor:pointer; padding:.1em .45em; }
-.say.on { background:#6a4fd8; }
-.nav { background:#ffffff0d; color:oklch(84% .10 var(--hue)); border:1px solid oklch(50% .08 var(--hue)); border-radius:6px; cursor:pointer; padding:.2em .7em; font:inherit; font-size:.8em; transition:background .15s; }
-.nav:hover:not([disabled]) { background:oklch(36% .06 var(--hue)); color:#fff; }
-.nav[disabled] { opacity:.35; cursor:default; }
-
-/* text */
-h2, h3, h4 { color:#c9b8ff; margin:1em 0 .35em; }
-article h2 { font-size:1.2em; } article h3 { font-size:1.1em; } article h4 { font-size:1em; }
-article ul { padding-left:1.4em; } article li { margin:.15em 0; }
-article [style*="color"] { filter:brightness(1.15); }
-article :is(h2,h3,h4,p,li,tr) { cursor:pointer; border-radius:4px; transition:background .25s; }
-article :is(h2,h3,h4,p,li) { position:relative; }
-article :is(h2,h3,h4,p,li):hover { background:#ffffff08; }
-article :is(p,li,h2,h3,h4):hover::before { content:'▶'; position:absolute; left:-1.3em; top:.15em; font-size:.7em; color:oklch(75% .12 var(--hue)); }
-article li:hover::before { left:-2.4em; }
-code { color:#9fe0ff; } pre { background:#111; padding:.6em; overflow:auto; font-size:.8em; }
-.link { color:#7fb4ff; } strong { color:#fff; }
-table { border-collapse:collapse; margin:.5em 0; font-size:.85em; } th, td { border:1px solid #444; padding:.2em .6em; text-align:left; } th { color:#c9b8ff; }
-.now { gap:.8em; margin-top:.4em; }
-.setup { gap:.6em; margin-top:.4em; padding:.4em .8em; border-radius:6px; background:#4a3a1a; color:#ffe2a8; }
-.setup button { background:#d08a20; color:#fff; border:0; border-radius:6px; padding:.15em .8em; cursor:pointer; font:inherit; }
-.setup code { color:#fff; }
-.now #pp { font-size:1.1em; min-width:2.4em; background:oklch(45% .12 var(--hue)); color:#fff; border:0; border-radius:6px; cursor:pointer; padding:.1em .5em; }
-.now .nt { color:oklch(80% .13 var(--hue)); font-weight:600; cursor:pointer; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:40em; }
-.now .nr, .now .nb { color:#a0a0a8; font-variant-numeric:tabular-nums; }
-article .reading { background:oklch(34% .07 var(--hue) / .75); box-shadow:-.5em 0 0 0 oklch(75% .15 var(--hue)), 0 0 0 .25em oklch(34% .07 var(--hue) / .75); border-radius:4px; color:#fff; }
-"""
-
-
 def nav_button(kind, label, target, off_title, title):
     """Both nav buttons always exist, so they stay put from card to card; one without a target is disabled."""
     if target:
@@ -536,7 +399,8 @@ def render(replies):
             f"<span class='proj source-badge'>{source_icon(r['app'])}{SOURCE_LABELS[r['app']]}</span>"
             f"<span class='proj'>{html.escape(r['project'])}</span>"
             f"<span class='pos'>reply {r['n'] + 1} of {r['count']}</span><span class='sp'></span>"
-            f"<span class='when'>{html.escape(local_time(r['when']))}</span>{older}{newer}</div>"
+            f"<span class='when'>{html.escape(local_time(r['when']))}</span>"
+            f"<span class='nav-pair'>{older}{newer}</span></div>"
             f"{to_html(r['md'])}</article>"
         )
     body = "\n".join(items)
@@ -546,13 +410,16 @@ def render(replies):
     )
     voices = voice_options()
     return f"""<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>Replies Narration</title>
-<style>{PAGE_CSS}</style></head><body>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Replies Narration</title>
+<script>if (localStorage.getItem('theme') === 'orbit') document.documentElement.dataset.theme = 'orbit';</script>
+<link rel="stylesheet" href="/app.css"></head><body>
 <header><div class="hwrap"><div class="line">
 <span class="grp"><label for="speed">Speed</label><input id="speed" type="range" min="0.5" max="3" step="0.05" aria-label="Speed"><span id="speedLabel"></span></span>
 <span class="grp seg"><button data-rate="1">1x</button><button data-rate="1.25">1,25x</button><button data-rate="1.5">1,5x</button><button data-rate="1.75">1,75x</button><button data-rate="2">2x</button></span>
 <span class="grp"><label for="voice">Voice</label><select id="voice" aria-label="Voice">{voices}</select></span>
 <span class="grp"><button id="refresh" title="Bring in new replies without reloading (R)">🔄 Refresh</button><button id="wide" title="Let the text use the full width">↔ Full width</button><span id="status"></span></span>
+<span class="grp"><label for="theme">Theme</label><select id="theme"><option value="dark">Dark</option><option value="orbit">Orbit</option></select></span>
 <span class="hints" title="Space pause · Esc stop · j/k next/previous card · [ ] previous/next reply of the conversation · l read the top card · + - speed · click a paragraph to read from there"><kbd>Space</kbd> pause · <kbd>Esc</kbd> stop · <kbd>j</kbd><kbd>k</kbd> cards · <kbd>[</kbd><kbd>]</kbd> conversation · <kbd>l</kbd> read</span>
 </div>
 <div class="line setup" id="setup" hidden>⚠ <b>edge-tts is not installed</b>: the page works, but it cannot speak.
@@ -632,7 +499,6 @@ player.preservesPitch = true;
 // The sticky header's height as --hh, so scroll margins and the sidebar sit right below it.
 const head = document.querySelector('header');
 const fitHeader = () => document.documentElement.style.setProperty('--hh', head.offsetHeight + 'px');
-new ResizeObserver(() => document.documentElement.style.setProperty('--sh', side.offsetHeight + 'px')).observe(side);
 fitHeader(); addEventListener('resize', fitHeader); new ResizeObserver(fitHeader).observe(head);
 
 function setWide(on) {
@@ -641,6 +507,12 @@ function setWide(on) {
 }
 setWide(!!localStorage.getItem('wide'));
 wideBtn.onclick = () => setWide(!document.body.classList.contains('wide'));
+const themeSelect = document.getElementById('theme');
+themeSelect.value = document.documentElement.dataset.theme || 'dark';
+themeSelect.onchange = () => {
+  document.documentElement.dataset.theme = themeSelect.value;
+  localStorage.setItem('theme', themeSelect.value);
+};
 
 function setRate(r) {
   rate = Math.min(3, Math.max(0.5, Math.round(r * 100) / 100));
@@ -748,6 +620,7 @@ bind(list);
 const hidden = new Set(JSON.parse(localStorage.getItem('hidden') || '[]'));
 const hiddenSources = new Set(JSON.parse(localStorage.getItem('hiddenSources') || '[]'));
 const sourceButtons = [...side.querySelectorAll('[data-source]')];
+const vendorMarks = { claude: 'anthropic', codex: 'openai' };
 const cycle = {};
 const EYE = '<svg viewBox="0 0 24 24" width="1.1em" height="1.1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/>';
 const EYE_OFF = EYE + '<path d="M3 3l18 18"/></svg>', EYE_ON = EYE + '</svg>';
@@ -785,7 +658,7 @@ function buildSide() {
       seen.observe(a);
     }
     if (sourceHidden) return;
-    if (!groups.has(sid)) groups.set(sid, { title, proj, total: count,
+    if (!groups.has(sid)) groups.set(sid, { app, title, proj, total: count,
       badge: a.querySelector('.source-badge'), hue: a.style.getPropertyValue('--hue'), cards: [] });
     groups.get(sid).cards.push(a);
   });
@@ -797,11 +670,12 @@ function buildSide() {
   groups.forEach((g, sid) => {
     const item = document.createElement('div');
     item.className = 'ci' + (hidden.has(sid) ? ' off' : '');
-    item.dataset.sid = sid; item.tabIndex = 0; item.setAttribute('role', 'button');
+    item.dataset.sid = sid; item.dataset.app = g.app; item.tabIndex = 0; item.setAttribute('role', 'button');
     item.style.setProperty('--hue', g.hue);
     item.style.setProperty('--p', cycle[sid] ? Math.min(cycle[sid], g.cards.length) / g.cards.length : 0);
     const pos = cycle[sid] ? `${cycle[sid]}/${g.cards.length}` : `${g.cards.length}`;
-    item.innerHTML = `<span class="t"><span class="tt"></span><span class="p"></span></span>`
+    item.innerHTML = `<svg class="watermark" aria-hidden="true"><use href="/source-icons.svg#${vendorMarks[g.app]}"></use></svg>`
+      + `<span class="t"><span class="tt"></span><span class="p"></span></span>`
       + `<span class="n" title="replies on the page (of ${g.total} in the conversation)">${pos}</span>`
       + `<button class="eye" aria-label="${hidden.has(sid) ? 'Show conversation' : 'Hide conversation'}" aria-pressed="${hidden.has(sid)}"`
       + ` title="Hide or show this conversation">${hidden.has(sid) ? EYE_OFF : EYE_ON}</button>`;
@@ -868,10 +742,9 @@ async function refresh() {
         if (old !== reading && old.innerHTML !== card.innerHTML) {
           old.replaceWith(card); bind(card);
         } else if (old === reading) {
-          const bar = old.querySelector('.ch'), freshBar = card.querySelector('.ch');
-          [...bar.querySelectorAll('.nav')].forEach(e => e.remove());
-          [...freshBar.querySelectorAll('.nav')].forEach(e => bar.append(e));
-          bindNav(bar);
+          const nav = card.querySelector('.nav-pair');
+          old.querySelector('.nav-pair').replaceWith(nav);
+          bindNav(nav);
         }
       }
     });
