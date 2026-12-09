@@ -30,6 +30,7 @@ import subprocess
 import sys
 from datetime import datetime
 
+from audio_cache import AudioCache
 from usage_limits import REFRESH_SECONDS, usage_snapshot
 
 HOME = os.path.expanduser("~")
@@ -458,7 +459,6 @@ const voiceSel = document.getElementById('voice'), status = document.getElementB
 const list = document.getElementById('list'), refreshBtn = document.getElementById('refresh');
 const side = document.getElementById('side'), wideBtn = document.getElementById('wide');
 const conversations = document.getElementById('conversations'), empty = document.getElementById('empty');
-const cache = new Map();
 const PREFETCH = 4;  // at most this many blocks generated ahead of the one playing
 const nowBar = document.getElementById('now'), ppBtn = document.getElementById('pp');
 let nowArticle = null;
@@ -467,7 +467,7 @@ let nowArticle = null;
 async function queueAhead(mine, blocks, from) {
   for (let k = from; k < Math.min(from + PREFETCH, blocks.length); k++) {
     if (mine !== run) return;
-    try { await audioFor(spoken(blocks[k])); } catch (e) { return; }
+    try { await audioFor(spoken(blocks[k]), true); } catch (e) { return; }
   }
 }
 function showNow(article, i, total) {
@@ -534,15 +534,11 @@ slider.oninput = () => setRate(parseFloat(slider.value));
 document.querySelectorAll('header button[data-rate]').forEach(b => b.onclick = () => setRate(parseFloat(b.dataset.rate)));
 voiceSel.onchange = () => localStorage.setItem('voice', voiceSel.value);
 
-function audioFor(text) {
-  const key = voiceSel.value + '|' + text;
-  if (!cache.has(key)) {
-    cache.set(key, fetch('/tts', { method: 'POST', body: JSON.stringify({ voice: voiceSel.value, text }) })
-      .then(r => { if (!r.ok) throw new Error(r.status); return r.blob(); })
-      .then(b => URL.createObjectURL(b))
-      .catch(e => { cache.delete(key); throw e; }));
-  }
-  return cache.get(key);
+async function audioFor(text, prefetch = false) {
+  const response = await fetch('/tts', { method: 'POST',
+    body: JSON.stringify({ voice: voiceSel.value, text, prefetch }) });
+  if (!response.ok) throw new Error(response.status);
+  if (!prefetch) return response.blob();
 }
 // What gets spoken: the block's text without emoji; a table row reads its cells in order.
 function spoken(el) {
@@ -560,7 +556,15 @@ function clearMarks() {
   document.querySelectorAll('.reading').forEach(e => e.classList.remove('reading'));
   document.querySelectorAll('.say.on').forEach(b => { b.classList.remove('on'); b.textContent = '🔊'; });
 }
-function stop() { run++; player.pause(); player.removeAttribute('src'); clearMarks(); status.textContent = ''; nowBar.hidden = true; nowArticle = null; }
+function releaseAudio() {
+  const url = player.getAttribute('src');
+  if (!url) return;
+  player.pause();
+  player.removeAttribute('src');
+  player.load();
+  URL.revokeObjectURL(url);
+}
+function stop() { run++; releaseAudio(); clearMarks(); status.textContent = ''; nowBar.hidden = true; nowArticle = null; }
 
 function readFrom(article, startEl) {
   stop();
@@ -571,13 +575,14 @@ function readFrom(article, startEl) {
   button.classList.add('on'); button.textContent = '⏸';
   const next = async () => {
     if (mine !== run) return;
+    releaseAudio();
     document.querySelectorAll('.reading').forEach(e => e.classList.remove('reading'));
-    if (i >= blocks.length) { clearMarks(); status.textContent = ''; nowBar.hidden = true; return; }
+    if (i >= blocks.length) { clearMarks(); status.textContent = ''; nowBar.hidden = true; nowArticle = null; return; }
     const el = blocks[i++];
     el.classList.add('reading'); el.scrollIntoView({ block: 'center', behavior: 'smooth' });
     showNow(article, i, blocks.length);
-    let url;
-    try { status.textContent = ''; url = await audioFor(spoken(el)); }
+    let audio;
+    try { status.textContent = ''; audio = await audioFor(spoken(el)); }
     catch (e) {
       if (mine === run) {
         status.textContent = 'no audio (server or internet down?)';
@@ -586,7 +591,7 @@ function readFrom(article, startEl) {
       return;
     }
     if (mine !== run) return;
-    player.src = url; player.defaultPlaybackRate = rate; player.playbackRate = rate;
+    player.src = URL.createObjectURL(audio); player.defaultPlaybackRate = rate; player.playbackRate = rate;
     player.onended = next;
     player.play().catch(() => {
       if (mine !== run) return;
@@ -889,7 +894,7 @@ async def _speak(text, voice):
     return bytes(data)
 
 
-AUDIO_CACHE = {}
+AUDIO_CACHE = AudioCache()
 last_hit = time.time()
 
 
@@ -949,11 +954,12 @@ class Handler(BaseHTTPRequestHandler):
             voice = req["voice"] if req.get("voice") in VOICES else VOICES[0]
             text = req["text"][:3000]
             key = hashlib.sha1((voice + "|" + text).encode("utf-8")).hexdigest()
-            if key not in AUDIO_CACHE:
-                if len(AUDIO_CACHE) > 500:
-                    AUDIO_CACHE.clear()
-                AUDIO_CACHE[key] = asyncio.run(_speak(text, voice))
-            self._send(200, "audio/mpeg", AUDIO_CACHE[key])
+            prefetch = req.get("prefetch") is True
+            audio = AUDIO_CACHE.get_or_create(key, lambda: asyncio.run(_speak(text, voice)), prefetch=prefetch)
+            if prefetch:
+                self._send(200, "text/plain", b"")
+            else:
+                self._send(200, "audio/mpeg", audio)
         except Exception as e:
             self._send(502, "text/plain", str(e).encode("utf-8"))
 
