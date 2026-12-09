@@ -30,6 +30,8 @@ import subprocess
 import sys
 from datetime import datetime
 
+from usage_limits import REFRESH_SECONDS, usage_snapshot
+
 HOME = os.path.expanduser("~")
 PORT = 8765
 URL = f"http://127.0.0.1:{PORT}/"
@@ -364,6 +366,18 @@ header button.on { background:#6a4fd8; color:#fff; }
 #side { position:sticky; top:calc(var(--hh, 6em) + .5em); align-self:start; max-height:calc(100vh - var(--hh, 6em) - 1.5em);
   display:flex; flex-direction:column; gap:.5em; font-size:.85em; padding-top:1em; }
 .conversations { min-height:0; overflow:auto; }
+.usage { padding:.5em .6em; border:1px solid #494a53; border-radius:8px; font-size:.78em; line-height:1.3; }
+.usage h2 { color:#ddd; font-size:1em; margin:0 0 .45em; }
+.usage-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 8em), 1fr)); gap:.55em .75em; }
+.usage-source { min-width:0; }
+.usage-source h3 { font-size:1em; color:#eee; margin:0 0 .4em; }
+.usage-window + .usage-window { margin-top:.5em; }
+.usage-line { display:flex; align-items:baseline; justify-content:space-between; gap:.25em; }
+.usage-value { color:#e0ddff; font-variant-numeric:tabular-nums; font-weight:600; }
+.usage-window meter { display:block; width:100%; height:.65em; margin:.12em 0; }
+.usage-window time { color:#b8b8c0; font-size:.9em; }
+.usage-source[data-stale] .usage-value { color:#e0a060; }
+.usage-source small { display:block; color:#e0a060; margin-top:.45em; font-size:.87em; }
 .sources { display:flex; flex-wrap:wrap; gap:.4em; }
 .sources button { display:inline-flex; align-items:center; gap:.4em; padding:.3em .65em; border:1px solid #65656d;
   border-radius:6px; background:#33343a; color:#eee; font:inherit; cursor:pointer; }
@@ -476,6 +490,30 @@ def voice_options():
     return "".join(groups)
 
 
+def usage_panel():
+    sources = []
+    for app, label in SOURCE_LABELS.items():
+        windows = []
+        for key, period in (("short", "5 h"), ("weekly", "Weekly")):
+            windows.append(
+                f'<div class="usage-window" data-window="{key}">'
+                f'<div class="usage-line"><span class="usage-period">{period}</span>'
+                '<span class="usage-value">...</span></div>'
+                f'<meter min="0" max="100" low="20" high="60" optimum="100"'
+                f' aria-label="{label} {period} remaining" hidden></meter>'
+                '<time hidden></time></div>'
+            )
+        sources.append(
+            f'<section class="usage-source" data-usage-source="{app}">'
+            f'<h3 class="source-badge">{source_icon(app)}{label}</h3>'
+            f'{"".join(windows)}<small hidden>Last reading</small></section>'
+        )
+    return (
+        f'<section class="usage" aria-labelledby="usage-title" data-interval="{REFRESH_SECONDS}">'
+        f'<h2 id="usage-title">Usage remaining</h2><div class="usage-grid">{"".join(sources)}</div></section>'
+    )
+
+
 def render(replies):
     hues = hue_slots(replies)
     items = []
@@ -524,6 +562,7 @@ def render(replies):
 </div></header>
 <div class="layout"><aside id="side">
 <div class="sources" role="group" aria-label="Reply sources">{sources}</div>
+{usage_panel()}
 <div class="conversations" id="conversations"></div>
 </aside>
 <main id="list">
@@ -531,7 +570,7 @@ def render(replies):
 <div id="empty" role="status"{' hidden' if items else ''}>No replies to show.</div>
 </main></div>
 <audio id="player"></audio>
-<script>{SPEAKER_JS}</script>
+<script>{SPEAKER_JS}{USAGE_JS}</script>
 </body></html>"""
 
 
@@ -889,6 +928,71 @@ document.addEventListener('keydown', e => {
 """
 
 
+USAGE_JS = r"""
+const usagePanel = document.querySelector('.usage');
+const usageSources = usagePanel.querySelectorAll('[data-usage-source]');
+const usagePercent = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
+const resetFormat = new Intl.DateTimeFormat(undefined, {
+  month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'
+});
+let latestUsage = {};
+
+function showUsage() {
+  for (const source of usageSources) {
+    const data = latestUsage[source.dataset.usageSource];
+    const stale = source.querySelector('small');
+    source.toggleAttribute('data-stale', !!data?.stale);
+    stale.hidden = !data?.stale;
+    stale.title = data ? new Date(data.checkedAt * 1000).toLocaleString() : '';
+    for (const row of source.querySelectorAll('[data-window]')) {
+      const key = row.dataset.window;
+      const sample = data?.windows[key];
+      const value = row.querySelector('.usage-value');
+      const meter = row.querySelector('meter');
+      const reset = row.querySelector('time');
+      const expired = sample?.resetsAt && sample.resetsAt * 1000 <= Date.now();
+      const available = !!sample && !expired;
+      const period = row.querySelector('.usage-period');
+      period.textContent = key === 'weekly' ? 'Weekly' : !sample ? 'Short' :
+        sample.minutes % 60 === 0 ? sample.minutes / 60 + ' h' : sample.minutes + ' min';
+      value.textContent = available ? usagePercent.format(sample.remaining) + '%' : '\u2014';
+      meter.hidden = !available;
+      if (available) {
+        meter.value = sample.remaining;
+        const provider = source.querySelector('h3').textContent.trim();
+        meter.setAttribute('aria-label', provider + ' ' + period.textContent + ' remaining');
+      }
+      reset.hidden = false;
+      reset.removeAttribute('datetime');
+      if (expired) {
+        reset.textContent = 'Awaiting update';
+      } else if (available && sample.resetsAt) {
+        const at = new Date(sample.resetsAt * 1000);
+        reset.dateTime = at.toISOString();
+        reset.textContent = 'Resets ' + resetFormat.format(at);
+      } else {
+        reset.textContent = available ? 'Reset unavailable' : 'Unavailable';
+      }
+    }
+  }
+}
+
+async function refreshUsage() {
+  try {
+    const response = await fetch('/usage', { cache: 'no-store' });
+    if (!response.ok) throw new Error(response.status);
+    latestUsage = await response.json();
+  } catch (_) {
+    for (const source of Object.values(latestUsage)) source.stale = true;
+  }
+  showUsage();
+}
+refreshUsage();
+setInterval(refreshUsage, Number(usagePanel.dataset.interval) * 1000);
+setInterval(() => { if (Object.keys(latestUsage).length) showUsage(); }, 15000);
+"""
+
+
 PIP_CMD = "python -m pip install edge-tts"
 
 
@@ -932,6 +1036,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, "application/json", json.dumps({"edge_tts": edge_tts_ready()}).encode())
         if self.path == "/ping":
             return self._send(200, "text/plain", b"narrate")
+        if self.path == "/usage":
+            return self._send(200, "application/json", json.dumps(usage_snapshot()).encode())
         if self.path in STATIC_FILES:
             filename, content_type = STATIC_FILES[self.path]
             path = os.path.join(os.path.dirname(__file__), filename)

@@ -8,6 +8,7 @@ Replies Narration gives Claude Code and Codex a shared read-aloud page. It colle
 
 - 💬 **All your conversations in one page.** The 15 most recently answered conversations, with their latest 10 replies each, newest first, as cards in each conversation's own color, with its title (the same as the panel's tab), project, and *reply N of M*. Each conversation and reply shows its source icon.
 - 🔎 **Sources.** Use the Claude and Codex buttons at the top of the sidebar to show or hide their replies. Both are on by default, and the browser remembers your choices.
+- 📊 **Usage remaining.** Compare the short and weekly account limits for Claude and Codex, with reset times in your local time zone. The app reads limits through the signed-in CLIs every two minutes while the page is open.
 - 🧭 **Navigation.** *▼ previous / ▲ next* buttons jump within a conversation. A sidebar lists the conversations: a click cycles through one conversation's replies, and the eye hides it.
 - 🎨 **Same look as the panel.** Emoji, colored words (the `$\color{...}{...}$` LaTeX the panel renders), bold, code and tables are kept. The voice skips the emoji.
 - 🔊 **Narration.** 🔊 reads a reply from the top, and a click on any paragraph starts reading there. The block being read is highlighted, and a bar under the toolbar shows a play/pause button, the conversation, *reply N of M* and *part N of M*. Space pauses and Esc stops.
