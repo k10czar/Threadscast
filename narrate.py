@@ -235,6 +235,9 @@ def codex_turns(transcript):
     return title, project, result
 
 
+SOURCE_LABELS = {"claude": "Claude", "codex": "Codex"}
+
+
 SESSION_CACHE = {}  # path -> (mtime, parsed)
 RECENT_SESSIONS = 15  # conversations shown: the ones answered most recently, across projects and apps
 PER_SESSION = 10  # latest replies shown per conversation
@@ -340,7 +343,21 @@ header button.on { background:#6a4fd8; color:#fff; }
 
 /* layout and sidebar */
 .layout { display:grid; grid-template-columns:minmax(15em, var(--side)) minmax(0, 1fr); gap:2.5em; max-width:var(--maxw); margin:0 auto; padding:0 1em 3em; }
-#side { position:sticky; top:calc(var(--hh, 6em) + .5em); align-self:start; max-height:calc(100vh - var(--hh, 6em) - 1.5em); overflow:auto; font-size:.85em; padding-top:1em; }
+#side { position:sticky; top:calc(var(--hh, 6em) + .5em); align-self:start; max-height:calc(100vh - var(--hh, 6em) - 1.5em);
+  display:flex; flex-direction:column; gap:.5em; font-size:.85em; padding-top:1em; }
+.conversations { min-height:0; overflow:auto; }
+.sources { display:flex; flex-wrap:wrap; gap:.4em; }
+.sources button { display:inline-flex; align-items:center; gap:.4em; padding:.3em .65em; border:1px solid #65656d;
+  border-radius:6px; background:#33343a; color:#eee; font:inherit; cursor:pointer; }
+.sources button:hover { background:#41424b; }
+.sources button[aria-pressed="false"] { color:#afafb8; background:transparent; border-style:dashed; }
+.sources button[aria-pressed="false"] .source-icon { color:inherit; }
+.source-icon { width:1em; height:1em; flex:none; vertical-align:-.12em; fill:currentColor; }
+.source-icon.claude { color:#efab94; }
+.source-icon.codex { color:#b6b2ff; }
+.source-badge { display:inline-flex; align-items:center; gap:.35em; }
+.ci .source-icon { margin-right:.3em; }
+#empty { margin:1.4em 0; color:#b8b8c0; }
 #side .head { color:#b8b8c0; font-size:.9em; margin-bottom:.5em; }
 article, .ci { border-left:5px solid oklch(68% .15 var(--hue)); background-color:oklch(24% .035 var(--hue) / .55); }
 .ci { display:flex; align-items:center; gap:.5em; padding:.45em .6em; margin:.25em 0; border-radius:0 8px 8px 0; cursor:pointer;
@@ -361,13 +378,15 @@ article, .ci { border-left:5px solid oklch(68% .15 var(--hue)); background-color
 article.hid { display:none; }
 @media (max-width: 70em) {
   .layout { grid-template-columns:1fr; gap:0; }
-  #side { position:sticky; top:var(--hh, 6em); z-index:2; display:flex; gap:.5em; overflow-x:auto; max-height:none; background:#1e1f22; padding:.5em 0; }
+  #side { top:var(--hh, 6em); z-index:2; max-height:none; background:#1e1f22; padding:.5em 0; }
+  .conversations { display:flex; gap:.5em; overflow-x:auto; }
   #side .head { display:none; }
+  article { --side-offset:var(--sh, 0px); }
   .ci { flex:0 0 16em; margin:0; }
 }
 
 /* cards */
-article { border-radius:0 10px 10px 0; padding:.9em 1.4em 1.1em; margin:1.4em 0; scroll-margin-top:calc(var(--hh, 6em) + 1em); transition:box-shadow .4s; }
+article { border-radius:0 10px 10px 0; padding:.9em 1.4em 1.1em; margin:1.4em 0; scroll-margin-top:calc(var(--hh, 6em) + var(--side-offset, 0px) + 1em); transition:box-shadow .4s; }
 article.flash { box-shadow:0 0 0 2px oklch(75% .15 var(--hue)); }
 article > :not(.ch) { max-width:108ch; }
 body.wide article > * { max-width:none; }
@@ -415,6 +434,10 @@ def nav_button(kind, label, target, off_title, title):
     return f"<button class='nav {kind}' disabled title='{off_title}'>{label}</button>"
 
 
+def source_icon(app):
+    return f'<svg class="source-icon {app}" aria-hidden="true"><use href="/source-icons.svg#{app}"></use></svg>'
+
+
 def render(replies):
     hues = hue_slots(replies)
     items = []
@@ -430,16 +453,21 @@ def render(replies):
         items.append(
             f"<article id='{r['sid']}-{r['n']}' style='--hue:{hues[r['sid']]}' data-sid='{r['sid']}' "
             f"data-title='{html.escape(r['title'], quote=True)}' "
-            f"data-proj='{'Codex · ' if r['app'] == 'codex' else ''}{html.escape(r['project'], quote=True)}' "
+            f"data-proj='{html.escape(r['project'], quote=True)}' "
             f"data-count='{r['count']}' data-n='{r['n'] + 1}' data-app='{r['app']}'>"
             f"<div class='ch'><button class='say' title='Read from the top' aria-label='Read reply'>🔊</button>"
             f"<span class='title'>{html.escape(r['title'])}</span>"
-            f"<span class='proj'>{'Codex · ' if r['app'] == 'codex' else ''}{html.escape(r['project'])}</span>"
+            f"<span class='proj source-badge'>{source_icon(r['app'])}{SOURCE_LABELS[r['app']]}</span>"
+            f"<span class='proj'>{html.escape(r['project'])}</span>"
             f"<span class='pos'>reply {r['n'] + 1} of {r['count']}</span><span class='sp'></span>"
             f"<span class='when'>{html.escape(local_time(r['when']))}</span>{older}{newer}</div>"
             f"{to_html(r['md'])}</article>"
         )
-    body = "\n".join(items) or "<p>No replies yet.</p>"
+    body = "\n".join(items)
+    sources = "".join(
+        f'<button type="button" data-source="{app}" aria-pressed="true">{source_icon(app)}{label}</button>'
+        for app, label in SOURCE_LABELS.items()
+    )
     voices = "".join(f"<option value='{v}'>{v.split('-')[2].replace('Neural', '').replace('Multilingual', '')}</option>" for v in VOICES)
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Replies Narration</title>
@@ -456,9 +484,13 @@ def render(replies):
 <div class="line now" id="now" hidden><button id="pp" title="Pause or resume (Space)" aria-label="Pause or resume">⏸</button>
 <span class="nt"></span><span class="nr"></span><span class="nb"></span></div>
 </div></header>
-<div class="layout"><aside id="side"></aside>
+<div class="layout"><aside id="side">
+<div class="sources" role="group" aria-label="Reply sources">{sources}</div>
+<div class="conversations" id="conversations"></div>
+</aside>
 <main id="list">
 {body}
+<div id="empty" role="status"{' hidden' if items else ''}>No replies to show.</div>
 </main></div>
 <audio id="player"></audio>
 <script>{SPEAKER_JS}</script>
@@ -475,6 +507,7 @@ const slider = document.getElementById('speed'), label = document.getElementById
 const voiceSel = document.getElementById('voice'), status = document.getElementById('status');
 const list = document.getElementById('list'), refreshBtn = document.getElementById('refresh');
 const side = document.getElementById('side'), wideBtn = document.getElementById('wide');
+const conversations = document.getElementById('conversations'), empty = document.getElementById('empty');
 const cache = new Map();
 const PREFETCH = 4;  // at most this many blocks generated ahead of the one playing
 const nowBar = document.getElementById('now'), ppBtn = document.getElementById('pp');
@@ -517,6 +550,7 @@ player.preservesPitch = true;
 // The sticky header's height as --hh, so scroll margins and the sidebar sit right below it.
 const head = document.querySelector('header');
 const fitHeader = () => document.documentElement.style.setProperty('--hh', head.offsetHeight + 'px');
+new ResizeObserver(() => document.documentElement.style.setProperty('--sh', side.offsetHeight + 'px')).observe(side);
 fitHeader(); addEventListener('resize', fitHeader); new ResizeObserver(fitHeader).observe(head);
 
 function setWide(on) {
@@ -583,11 +617,21 @@ function readFrom(article, startEl) {
     showNow(article, i, blocks.length);
     let url;
     try { status.textContent = ''; url = await audioFor(spoken(el)); }
-    catch (e) { status.textContent = 'no audio (server or internet down?)'; setTimeout(next, 800); return; }
+    catch (e) {
+      if (mine === run) {
+        status.textContent = 'no audio (server or internet down?)';
+        setTimeout(next, 800);
+      }
+      return;
+    }
     if (mine !== run) return;
     player.src = url; player.defaultPlaybackRate = rate; player.playbackRate = rate;
     player.onended = next;
-    player.play();
+    player.play().catch(() => {
+      if (mine !== run) return;
+      stop();
+      status.textContent = 'could not play audio';
+    });
     queueAhead(mine, blocks, i);  // only once this block plays, so the first click is not slowed
   };
   next();
@@ -620,6 +664,8 @@ function bind(root) {
 bind(list);
 
 const hidden = new Set(JSON.parse(localStorage.getItem('hidden') || '[]'));
+const hiddenSources = new Set(JSON.parse(localStorage.getItem('hiddenSources') || '[]'));
+const sourceButtons = [...side.querySelectorAll('[data-source]')];
 const cycle = {};
 const EYE = '<svg viewBox="0 0 24 24" width="1.1em" height="1.1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/>';
 const EYE_OFF = EYE + '<path d="M3 3l18 18"/></svg>', EYE_ON = EYE + '</svg>';
@@ -630,27 +676,42 @@ const seen = new IntersectionObserver(entries => {
   markCur();
 }, { rootMargin: '-15% 0px -70% 0px' });
 function markCur() {
-  side.querySelectorAll('.ci').forEach(it => {
+  const viewport = conversations.getBoundingClientRect();
+  conversations.querySelectorAll('.ci').forEach(it => {
     const on = it.dataset.sid === curSid;
     it.classList.toggle('cur', on);
     if (on) {  // keep it inside the sidebar's own scroll, without moving the page
-      if (it.offsetTop < side.scrollTop) side.scrollTop = it.offsetTop;
-      else if (it.offsetTop + it.offsetHeight > side.scrollTop + side.clientHeight) side.scrollTop = it.offsetTop + it.offsetHeight - side.clientHeight;
-      if (it.offsetLeft < side.scrollLeft) side.scrollLeft = it.offsetLeft;
-      else if (it.offsetLeft + it.offsetWidth > side.scrollLeft + side.clientWidth) side.scrollLeft = it.offsetLeft + it.offsetWidth - side.clientWidth;
+      const item = it.getBoundingClientRect();
+      if (item.top < viewport.top) conversations.scrollTop += item.top - viewport.top;
+      else if (item.bottom > viewport.bottom) conversations.scrollTop += item.bottom - viewport.bottom;
+      if (item.left < viewport.left) conversations.scrollLeft += item.left - viewport.left;
+      else if (item.right > viewport.right) conversations.scrollLeft += item.right - viewport.right;
     }
   });
 }
 function buildSide() {
   const groups = new Map();
-  document.querySelectorAll('#list > article').forEach(a => {
-    if (!groups.has(a.dataset.sid)) groups.set(a.dataset.sid, { title: a.dataset.title, proj: a.dataset.proj,
-      total: a.dataset.count, hue: a.style.getPropertyValue('--hue'), cards: [] });
-    groups.get(a.dataset.sid).cards.push(a);
-    a.classList.toggle('hid', hidden.has(a.dataset.sid));
-    seen.observe(a);
+  seen.disconnect();
+  let hasVisibleReply = false;
+  list.querySelectorAll(':scope > article').forEach(a => {
+    const { app, sid, title, proj, count } = a.dataset;
+    const sourceHidden = hiddenSources.has(app);
+    const isHidden = sourceHidden || hidden.has(sid);
+    a.classList.toggle('hid', isHidden);
+    if (!isHidden) {
+      hasVisibleReply = true;
+      seen.observe(a);
+    }
+    if (sourceHidden) return;
+    if (!groups.has(sid)) groups.set(sid, { title, proj, total: count,
+      badge: a.querySelector('.source-badge'), hue: a.style.getPropertyValue('--hue'), cards: [] });
+    groups.get(sid).cards.push(a);
   });
-  side.innerHTML = `<div class="head">${groups.size} conversations · click to cycle through replies</div>`;
+  if (nowArticle?.classList.contains('hid')) stop();
+  empty.hidden = hasVisibleReply;
+  empty.textContent = sourceButtons.every(b => hiddenSources.has(b.dataset.source))
+    ? 'Select a source to show replies.' : 'No replies to show.';
+  conversations.innerHTML = `<div class="head">${groups.size} conversations · click to cycle through replies</div>`;
   groups.forEach((g, sid) => {
     const item = document.createElement('div');
     item.className = 'ci' + (hidden.has(sid) ? ' off' : '');
@@ -663,7 +724,12 @@ function buildSide() {
       + `<button class="eye" aria-label="${hidden.has(sid) ? 'Show conversation' : 'Hide conversation'}" aria-pressed="${hidden.has(sid)}"`
       + ` title="Hide or show this conversation">${hidden.has(sid) ? EYE_OFF : EYE_ON}</button>`;
     item.querySelector('.tt').textContent = g.title;
-    item.querySelector('.p').textContent = g.proj;
+    const project = item.querySelector('.p');
+    const icon = g.badge.querySelector('svg').cloneNode(true);
+    icon.setAttribute('role', 'img');
+    icon.setAttribute('aria-label', g.badge.textContent.trim());
+    icon.removeAttribute('aria-hidden');
+    project.append(icon, g.proj);
     item.onclick = () => {
       if (hidden.has(sid)) return;
       const i = (cycle[sid] || 0) % g.cards.length;
@@ -679,22 +745,34 @@ function buildSide() {
       localStorage.setItem('hidden', JSON.stringify([...hidden]));
       buildSide();
     };
-    side.append(item);
+    conversations.append(item);
   });
   markCur();
 }
+sourceButtons.forEach(button => {
+  const app = button.dataset.source;
+  const update = () => button.setAttribute('aria-pressed', String(!hiddenSources.has(app)));
+  update();
+  button.onclick = () => {
+    hiddenSources.has(app) ? hiddenSources.delete(app) : hiddenSources.add(app);
+    localStorage.setItem('hiddenSources', JSON.stringify([...hiddenSources]));
+    update();
+    buildSide();
+    check();
+  };
+});
 buildSide();
 
 // Refresh without reloading: fetch the page, add the new cards, update the ones that grew
 // (unless one is being read) and the nav bars, keeping the audio and the scroll position.
 // Every 15 s a cheap check lights the button with how many replies are new.
-let stamp = null;
+let stamps = null;
 async function refresh() {
   refreshBtn.disabled = true; refreshBtn.textContent = '🔄 ...';
   try {
     const doc = new DOMParser().parseFromString(await (await fetch('/', { cache: 'no-store' })).text(), 'text/html');
     const fresh = [...doc.querySelectorAll('#list > article')];
-    const anchor = list.querySelector('article'), before = anchor ? anchor.getBoundingClientRect().top : 0;
+    const anchor = list.querySelector('article:not(.hid)'), before = anchor ? anchor.getBoundingClientRect().top : 0;
     const reading = document.querySelector('.reading')?.closest('article');
     fresh.forEach((card, i) => {
       const old = document.getElementById(card.id);
@@ -717,24 +795,24 @@ async function refresh() {
     });
     const keep = new Set(fresh.map(c => c.id));
     [...list.querySelectorAll(':scope > article')].forEach(a => { if (!keep.has(a.id) && a !== reading) a.remove(); });
+    buildSide();
     if (anchor && document.contains(anchor)) window.scrollBy(0, anchor.getBoundingClientRect().top - before);
-    stamp = (await (await fetch('/stamp', { cache: 'no-store' })).json()).stamp;
+    stamps = (await (await fetch('/stamp', { cache: 'no-store' })).json()).stamps;
     if (!reading) status.textContent = '';
   } catch (e) { status.textContent = 'could not refresh (server stopped?)'; }
-  buildSide();
   refreshBtn.disabled = false; refreshBtn.textContent = '🔄 Refresh'; refreshBtn.classList.remove('new');
 }
 refreshBtn.onclick = refresh;
 async function check() {
   try {
-    const s = (await (await fetch('/stamp', { cache: 'no-store' })).json()).stamp;
-    if (stamp === null) stamp = s;
-    else if (s !== stamp && !refreshBtn.disabled) {
-      const ids = new Set([...list.querySelectorAll('article')].map(a => a.id));
-      refreshBtn.classList.add('new');
-      const n = s.split(',').filter(id => id.includes('-') && !ids.has(id)).length;
-      refreshBtn.textContent = n ? `🔄 ${n} new` : '🔄 Refresh';
-    }
+    const latest = (await (await fetch('/stamp', { cache: 'no-store' })).json()).stamps;
+    if (refreshBtn.disabled) return;
+    if (stamps === null) stamps = latest;
+    const changed = Object.keys(latest).filter(app => !hiddenSources.has(app) && latest[app] !== stamps[app]);
+    const ids = new Set([...list.querySelectorAll('article')].map(a => a.id));
+    const n = changed.flatMap(app => latest[app].split(',').slice(0, -1)).filter(id => !ids.has(id)).length;
+    refreshBtn.classList.toggle('new', changed.length > 0);
+    refreshBtn.textContent = n ? '🔄 ' + n + ' new' : '🔄 Refresh';
   } catch (e) {}
 }
 check(); setInterval(check, 15000);
@@ -751,7 +829,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape') stop();
   if (e.ctrlKey || e.metaKey || e.altKey || tag === 'INPUT' || tag === 'SELECT') return;
   if (e.key === 'r') refresh();
-  else if (e.key === ' ' && player.src) { e.preventDefault(); player.paused ? player.play() : player.pause(); }
+  else if (e.key === ' ' && player.src && tag !== 'BUTTON') { e.preventDefault(); player.paused ? player.play() : player.pause(); }
   else if (e.key === 'j' || e.key === 'k') {
     const cards = visibleCards(), cur = topCard();
     const target = cards[cards.indexOf(cur) + (e.key === 'j' ? 1 : -1)];
@@ -811,11 +889,19 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, "application/json", json.dumps({"edge_tts": edge_tts_ready()}).encode())
         if self.path == "/ping":
             return self._send(200, "text/plain", b"narrate")
+        if self.path == "/source-icons.svg":
+            path = os.path.join(os.path.dirname(__file__), "source-icons.svg")
+            with open(path, "rb") as f:
+                return self._send(200, "image/svg+xml", f.read())
         if self.path == "/stamp":
             replies = recent_replies()
-            ids = ",".join(f"{r['sid']}-{r['n']}" for r in replies)
-            digest = hashlib.sha1("".join(r["md"] for r in replies).encode("utf-8")).hexdigest()[:8]
-            return self._send(200, "application/json", json.dumps({"stamp": ids + "," + digest}).encode())
+            stamps = {}
+            for app in SOURCE_LABELS:
+                cards = [r for r in replies if r["app"] == app]
+                ids = ",".join(f"{r['sid']}-{r['n']}" for r in cards)
+                digest = hashlib.sha1("".join(r["md"] for r in cards).encode("utf-8")).hexdigest()[:8]
+                stamps[app] = ids + "," + digest
+            return self._send(200, "application/json", json.dumps({"stamps": stamps}).encode())
         self._send(200, "text/html; charset=utf-8", render(recent_replies()).encode("utf-8"))
 
     def do_POST(self):

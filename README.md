@@ -6,7 +6,8 @@ Replies Narration gives Claude Code and Codex a shared read-aloud page. It colle
 
 ## ✨ What it does
 
-- 💬 **All your conversations in one page.** The 15 most recently answered conversations, with their latest 10 replies each, newest first, as cards in each conversation's own color, with its title (the same as the panel's tab), project, and *reply N of M*. Codex conversations are marked *Codex*.
+- 💬 **All your conversations in one page.** The 15 most recently answered conversations, with their latest 10 replies each, newest first, as cards in each conversation's own color, with its title (the same as the panel's tab), project, and *reply N of M*. Each conversation and reply shows its source icon.
+- 🔎 **Sources.** Use the Claude and Codex buttons at the top of the sidebar to show or hide their replies. Both are on by default, and the browser remembers your choices.
 - 🧭 **Navigation.** *▼ previous / ▲ next* buttons jump within a conversation. A sidebar lists the conversations: a click cycles through one conversation's replies, and the eye hides it.
 - 🎨 **Same look as the panel.** Emoji, colored words (the `$\color{...}{...}$` LaTeX the panel renders), bold, code and tables are kept. The voice skips the emoji.
 - 🔊 **Narration.** 🔊 reads a reply from the top, and a click on any paragraph starts reading there. The block being read is highlighted, and a bar under the toolbar shows a play/pause button, the conversation, *reply N of M* and *part N of M*. Space pauses and Esc stops.
@@ -27,7 +28,7 @@ browser ──GET /────► server reads ~/.claude/projects/*/*.jsonl ─
 ```
 
 - Claude Code writes every conversation to `~/.claude/projects/<project>/<session>.jsonl`, and Codex to `~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl` (titles from `~/.codex/session_index.jsonl`). The server reads those files when the page loads, so every project shows up with no configuration. There is no list of *open* tabs in either app, so the page shows the conversations answered most recently. Threads Codex starts by itself (reviews, sub-agents) are skipped. Chats on claude.ai or chatgpt.com live in the cloud and are not listed.
-- The server is one Python file with no framework. It runs hidden, uses about 30 MB, and quits after 2 idle hours. `python narrate.py --stop` stops it right away.
+- The server runs in Python without a framework. It runs hidden, uses about 30 MB, and quits after 2 idle hours. `python narrate.py --stop` stops it right away.
 - 🔒 **Privacy:** the page and the transcripts stay on your machine, but the text being read is sent to Microsoft's speech service (through [edge-tts](https://github.com/rany2/edge-tts)) to become audio.
 
 ## 🚀 Install
