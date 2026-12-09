@@ -532,12 +532,12 @@ def render(replies):
 </div>
 <div class="line setup" id="setup" hidden>⚠ <b>edge-tts is not installed</b>: the page works, but it cannot speak.
 <button id="install">Install it now</button> <span class="manual">or run <code>{html.escape(PIP_CMD)}</code> and press F5</span> <span id="installMsg"></span></div>
-<div class="line now" id="now" hidden><button id="pp" title="Pause or resume (Space)" aria-label="Pause or resume">⏸</button>
+<div class="line playback"><div class="now" id="now" hidden><button id="pp" title="Pause or resume (Space)" aria-label="Pause or resume">⏸</button>
 <span class="nt"></span><span class="nr"></span><span class="nb"></span></div>
-<div class="line buffer-panel" id="buffer-panel" hidden>
+<div class="buffer-panel" id="buffer-panel" hidden>
 <span role="status"><span class="buffer-summary"></span><span class="buffer-current"></span></span>
 <button type="button" id="cancel-buffer" hidden>Cancel buffer</button>
-</div>
+</div></div>
 </div></header>
 <div class="layout"><aside id="side">
 <div class="sources" role="group" aria-label="Reply sources">{sources}</div>
