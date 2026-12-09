@@ -35,6 +35,14 @@ browser ──GET /────► server reads ~/.claude/projects/*/*.jsonl ─
 
 ## 🚀 Install
 
+### Windows desktop app
+
+Run the installer and open **Replies Narration** from the Start menu. The app runs the local service while its window is open and saves your preferences in its own Windows profile. It uses the Microsoft Edge WebView2 Runtime, which Setup installs if needed.
+
+To build the installer from this checkout, use 64-bit Python and [Inno Setup](https://jrsoftware.org/inno-setup/downloads). Install the build dependencies with `python -m pip install -r requirements-desktop.txt`, then run `python packaging/build.py --inno 'C:/path/to/ISCC.exe'` in PowerShell. The installer is written to `dist/RepliesNarration-Setup-x64.exe`.
+
+### Run from source in a browser
+
 Requires Python 3.10+ and, for the shortcut, VS Code.
 
 ```
