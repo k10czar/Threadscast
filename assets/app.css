@@ -205,7 +205,9 @@ pre { background:#101522; border:1px solid var(--edge); border-radius:7px; paddi
 .reply-color strong, article :is(h2,h3,h4) strong { color:inherit; }
 table { border-collapse:collapse; margin:.7em 0; font-size:.85em; }
 th, td { border:1px solid var(--edge); padding:.26em .55em; } th { color:#ddd8fa; background:#282f42; text-align:left; }
-.now { gap:.8em; margin-top:.45em; }
+.playback { flex-wrap:nowrap !important; margin-top:.45em; }
+.playback:not(:has(> :not([hidden]))) { display:none; }
+.now { display:flex; align-items:center; gap:.8em; flex:none; max-width:60%; min-width:0; }
 .setup { gap:.6em; margin-top:.45em; padding:.4em .8em; border-radius:7px; background:#4a3a23; color:#ffe2b8; }
 .setup button { background:#996825; color:#fff; border:0; border-radius:6px; cursor:pointer; font:inherit; }
 .setup code { color:#fff; }
@@ -256,10 +258,14 @@ article :is(h2,h3,h4,p,li,tr).reading { background:oklch(30% .09 var(--hue));
 :is(.buffer-reply,.buffer-group)[data-state="busy"] { color:var(--accent); }
 :is(.buffer-reply,.buffer-group)[data-state="ready"] { color:#a0deb1; border-color:#41966e88; }
 :where([data-theme="light"], [data-theme="paper"]) :is(.buffer-reply,.buffer-group)[data-state="ready"] { color:#235d3c; }
-.buffer-panel { align-items:start; margin-top:.4em; padding:.4em .6em; background:var(--control); border-radius:6px; }
-.buffer-panel [role="status"] { min-width:0; flex:1; overflow-wrap:anywhere; }
-.buffer-summary { display:block; color:var(--fg); font-weight:650; }
-.buffer-current { display:block; color:var(--muted); }
+/* Beside the now-playing bar, on one line: buffering comes and goes without moving the page. */
+.buffer-panel { display:flex; align-items:center; gap:.6em; flex:1; min-width:0; padding-left:.8em;
+  border-left:1px solid var(--edge); }
+.buffer-panel [role="status"] { min-width:0; flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.buffer-summary { color:var(--fg); font-weight:650; }
+.buffer-summary:not(:empty) + .buffer-current:not(:empty)::before { content:" · "; }
+.buffer-current { color:var(--muted); }
+.now[hidden] + .buffer-panel { padding-left:0; border-left:0; }
 .buffer-panel button { flex:none; background:var(--control-hover); }
 
 /* Light theme */
