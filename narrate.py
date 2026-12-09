@@ -28,7 +28,7 @@ import os
 import re
 import subprocess
 import sys
-from datetime import datetime
+from datetime import datetime, timezone
 
 from audio_cache import AudioCache
 from usage_limits import REFRESH_SECONDS, usage_snapshot
@@ -38,6 +38,22 @@ PORT = 8765
 URL = f"http://127.0.0.1:{PORT}/"
 IDLE_QUIT = 2 * 3600
 VOICES = ["pt-BR-FranciscaNeural", "pt-BR-AntonioNeural", "pt-BR-ThalitaMultilingualNeural"]
+
+# Transcript timestamps are UTC ISO strings ending in Z, so this compares as text.
+OPENED_AT = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
+
+
+def new_since_open():
+    """Replies written after this server started, per source, across the cached sessions."""
+    recent_replies()  # refreshes SESSION_CACHE for the recently written transcripts
+    counts = {app: 0 for app in SOURCE_LABELS}
+    for path, (_, parsed) in list(SESSION_CACHE.items()):
+        if not parsed:
+            continue
+        app = "codex" if os.sep + ".codex" + os.sep in path else "claude"
+        counts[app] += sum(1 for when, _ in parsed[2] if when > OPENED_AT)
+    return counts
+
 
 STATIC_FILES = {
     "/app.css": ("assets/app.css", "text/css; charset=utf-8"),
@@ -378,6 +394,36 @@ def usage_panel():
     )
 
 
+# The desktop app serves /settings; in the browser the request fails and the button stays hidden.
+SETTINGS_JS = r"""
+(async () => {
+  const grp = document.getElementById('settings-grp'), btn = document.getElementById('settings-btn');
+  const panel = document.getElementById('settings');
+  let settings;
+  try {
+    const r = await fetch('/settings', { cache: 'no-store' });
+    if (!r.ok) return;
+    settings = await r.json();
+  } catch (e) { return; }
+  grp.hidden = false;
+  const save = () => fetch('/settings', { method: 'POST', body: JSON.stringify(settings) });
+  panel.querySelectorAll('input[type=checkbox][data-setting]').forEach(box => {
+    box.checked = !!settings[box.dataset.setting];
+    box.onchange = () => { settings[box.dataset.setting] = box.checked; save(); };
+  });
+  const opacity = panel.querySelector('[data-setting="widget_opacity"]'), shown = panel.querySelector('.opacity-value');
+  const showOpacity = () => { shown.textContent = Math.round(opacity.value * 100) + '%'; };
+  opacity.value = settings.widget_opacity; showOpacity();
+  opacity.oninput = showOpacity;
+  opacity.onchange = () => { settings.widget_opacity = parseFloat(opacity.value); save(); };
+  const toggle = open => { panel.hidden = !open; btn.setAttribute('aria-expanded', open); btn.classList.toggle('on', open); };
+  btn.onclick = e => { e.stopPropagation(); toggle(panel.hidden); };
+  document.addEventListener('click', e => { if (!panel.hidden && !panel.contains(e.target)) toggle(false); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !panel.hidden) toggle(false); });
+})();
+"""
+
+
 THEME_JS = r"""
 const systemTheme = matchMedia('(prefers-color-scheme: light)');
 const savedTheme = () => localStorage.getItem('theme') || 'system';
@@ -395,18 +441,35 @@ def render_usage_widget():
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Replies Narration usage</title><script>{THEME_JS}</script>
-<link rel="stylesheet" href="/app.css"></head><body class="usage-widget">
+<link rel="stylesheet" href="/app.css"></head><body class="usage-widget"><div class="widget-card">
 <div class="widget-toolbar">
   <span class="pywebview-drag-region">Replies Narration</span>
   <button type="button" id="open-app" disabled>Open app</button>
   <button type="button" id="hide-widget" aria-label="Hide widget" title="Hide widget" disabled>&times;</button>
 </div>
 {usage_panel()}
+<p class="widget-new" id="widget-new">New replies since opened: <b>0</b></p>
+</div>
 <script>{USAGE_JS}
+// New replies since the app opened, per source; checked as often as the reply list.
+const newLine = document.getElementById('widget-new');
+async function checkNew() {{
+  try {{
+    const counts = await (await fetch('/new-replies', {{ cache: 'no-store' }})).json();
+    const total = Object.values(counts).reduce((a, b) => a + b, 0);
+    const parts = Object.entries(counts).filter(([, n]) => n).map(([app, n]) => `${{app === 'codex' ? 'Codex' : 'Claude'}} ${{n}}`);
+    newLine.innerHTML = `New replies since opened: <b>${{total}}</b>` + (parts.length ? ` <span>(${{parts.join(' · ')}})</span>` : '');
+  }} catch (e) {{}}
+}}
+checkNew(); setInterval(checkNew, 15000);
 addEventListener('pywebviewready', () => {{
   const open = document.getElementById('open-app');
   const hide = document.getElementById('hide-widget');
   open.onclick = () => window.pywebview.api.restore_app();
+  // The window is sized to the card: report its height now and whenever it changes.
+  const card = document.querySelector('.widget-card');
+  const fit = () => window.pywebview.api.fit_widget(Math.ceil(card.getBoundingClientRect().height * devicePixelRatio));
+  new ResizeObserver(fit).observe(card); fit();
   hide.onclick = () => window.pywebview.api.hide_widget();
   open.disabled = false;
   hide.disabled = false;
@@ -461,6 +524,7 @@ def render(replies):
 <span class="grp"><label for="voice">Voice</label><select id="voice" aria-label="Voice">{voices}</select></span>
 <span class="grp"><button id="refresh" title="Bring in new replies without reloading (R)">🔄 Refresh</button><button id="wide" title="Let the text use the full width">↔ Full width</button><span id="status"></span></span>
 <span class="grp"><label for="theme">Theme</label><select id="theme"><option value="system">System</option><option value="paper">Paper</option><option value="light">Light</option><option value="orbit">Orbit</option><option value="dark">Dark</option></select></span>
+<span class="grp" id="settings-grp" hidden><button id="settings-btn" aria-expanded="false" aria-controls="settings" title="App settings">⚙ Settings</button></span>
 <span class="hints" title="Space pause · Esc stop · j/k next/previous card · [ ] previous/next reply of the conversation · l read the top card · + - speed · click a paragraph to read from there"><kbd>Space</kbd> pause · <kbd>Esc</kbd> stop · <kbd>j</kbd><kbd>k</kbd> cards · <kbd>[</kbd><kbd>]</kbd> conversation · <kbd>l</kbd> read</span>
 </div>
 <div class="line setup" id="setup" hidden>⚠ <b>edge-tts is not installed</b>: the page works, but it cannot speak.
@@ -482,7 +546,13 @@ def render(replies):
 <div id="empty" role="status"{' hidden' if items else ''}>No replies to show.</div>
 </main></div>
 <audio id="player"></audio>
-<script>{SPEAKER_JS}{USAGE_JS}</script>
+<div class="settings" id="settings" hidden role="dialog" aria-label="App settings">
+<label><input type="checkbox" data-setting="widget_on_minimize"> Show the usage widget when the app is minimized</label>
+<label><input type="checkbox" data-setting="minimize_to_tray"> Minimize to the system tray</label>
+<label><input type="checkbox" data-setting="close_to_tray"> Close to the system tray (quit from the tray icon)</label>
+<label>Widget opacity <input type="range" min="0.4" max="1" step="0.05" data-setting="widget_opacity"> <span class="opacity-value"></span></label>
+</div>
+<script>{SPEAKER_JS}{USAGE_JS}{SETTINGS_JS}</script>
 <script src="/audio-buffer.js"></script>
 </body></html>"""
 
@@ -970,6 +1040,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, "application/json", json.dumps({"edge_tts": edge_tts_ready()}).encode())
         if self.path == "/ping":
             return self._send(200, "text/plain", b"narrate")
+        if self.path == "/new-replies":
+            return self._send(200, "application/json", json.dumps(new_since_open()).encode())
         if self.path == "/usage":
             return self._send(200, "application/json", json.dumps(usage_snapshot()).encode())
         if self.path == "/audio-cache":
