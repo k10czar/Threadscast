@@ -28,7 +28,7 @@ SolidCompression=yes
 WizardStyle=modern
 
 [Files]
-Source: "..\dist\Replies Narration\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\dist\{#AppName}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#WebViewBootstrapper}"; DestName: "MicrosoftEdgeWebview2Setup.exe"; Flags: dontcopy
 
 [InstallDelete]
