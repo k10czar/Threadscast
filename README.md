@@ -11,7 +11,7 @@ Replies Narration gives Claude Code and Codex a shared read-aloud page. It colle
 - 📊 **Usage remaining.** Compare the short and weekly account limits for Claude and Codex, with reset times in your local time zone. The app reads limits through the signed-in CLIs every two minutes while the page is open.
 - 🧭 **Navigation.** *▼ previous / ▲ next* buttons jump within a conversation. A sidebar lists the conversations: a click cycles through one conversation's replies, and the eye hides it.
 - 🎨 **Same look as the panel.** Emoji, colored words (the `$\color{...}{...}$` LaTeX the panel renders), bold, code and tables are kept. The voice skips the emoji.
-- 🌍 **Themes.** Choose Dark or Orbit in the toolbar. Orbit shifts a softened view of Earth and changes the color of the sky as you scroll. The browser remembers your theme.
+- 🌍 **Themes.** System follows your device appearance, using Light for light mode and Orbit for dark mode. Choose Light, Orbit, or Dark in the toolbar to save a manual preference. Orbit shifts a softened view of Earth and changes the color of the sky as you scroll.
 - 🔊 **Narration.** 🔊 reads a reply from the top, and a click on any paragraph starts reading there. The block being read is highlighted, and a bar under the toolbar shows a play/pause button, the conversation, *reply N of M* and *part N of M*. Space pauses and Esc stops.
 - ⏩ **Speed from 0.5× to 3×,** with a slider and presets. The speed changes live, without restarting the sentence.
 - ⚡ **No waiting between sentences.** While a block plays, the next ones are generated one at a time, up to 4 ahead.
