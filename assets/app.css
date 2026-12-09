@@ -215,6 +215,19 @@ th, td { border:1px solid var(--edge); padding:.26em .55em; } th { color:#ddd8fa
 article :is(h2,h3,h4,p,li,tr).reading { background:oklch(30% .09 var(--hue));
   box-shadow:-.4em 0 0 0 var(--thread), 0 0 0 .18em oklch(30% .09 var(--hue)); color:#fff; }
 
+/* Floating usage window */
+.usage-widget { box-sizing:border-box; padding:10px; font-size:15px; }
+.widget-toolbar { display:flex; align-items:center; gap:6px; margin-bottom:8px; line-height:1.3; }
+.widget-toolbar .pywebview-drag-region { flex:1; padding:4px 0; color:var(--muted); font-size:.85em; cursor:move; }
+.widget-toolbar button {
+  padding:4px 8px; border:1px solid var(--edge); border-radius:6px;
+  background:var(--control); color:var(--fg); cursor:pointer; font:inherit; font-size:.82em;
+}
+.widget-toolbar button:hover { background:var(--control-hover); }
+.widget-toolbar button:disabled { cursor:default; }
+.usage-widget .usage { font-size:.86em; }
+.usage-widget .usage-grid { grid-template-columns:repeat(2, minmax(0, 1fr)); }
+
 /* Audio preparation */
 .buffer-reply, .buffer-group {
   border:1px solid var(--edge); border-radius:6px; padding:.2em .5em; cursor:pointer;
