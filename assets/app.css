@@ -215,8 +215,25 @@ th, td { border:1px solid var(--edge); padding:.26em .55em; } th { color:#ddd8fa
 article :is(h2,h3,h4,p,li,tr).reading { background:oklch(30% .09 var(--hue));
   box-shadow:-.4em 0 0 0 var(--thread), 0 0 0 .18em oklch(30% .09 var(--hue)); color:#fff; }
 
-/* Floating usage window */
-.usage-widget { box-sizing:border-box; padding:10px; font-size:15px; }
+/* Floating usage window: the window is sized to the card and made translucent as a whole
+   (Settings > Widget opacity), so the page is just the card on a flat color. */
+:root:has(body.usage-widget), body.usage-widget { background:#0b0f19 !important; min-height:0; }
+.usage-widget { box-sizing:border-box; margin:0; font-size:15px; overflow:hidden; }
+.widget-card { padding:8px 10px; }
+:where([data-theme="light"], [data-theme="paper"]):has(body.usage-widget),
+:where([data-theme="light"], [data-theme="paper"]) body.usage-widget { background:#fbf6ec !important; }
+.usage-widget .usage { background:transparent !important; box-shadow:none; padding:0; }
+.widget-new { margin:.5em 0 0; font-size:.86em; color:var(--muted); }
+.widget-new b { color:var(--fg); font-variant-numeric:tabular-nums; }
+
+/* Settings panel (desktop app) */
+.settings { position:fixed; z-index:5; top:calc(var(--hh, 4em) + .3em); right:max(1em, calc((100vw - var(--maxw)) / 2));
+  display:grid; gap:.55em; padding:.8em 1em; border-radius:10px; font-size:.85em;
+  background:var(--control); border:1px solid var(--edge); box-shadow:0 .6em 2em #0007; }
+.settings label { display:flex; gap:.6em; align-items:center; cursor:pointer; }
+.settings input[type=checkbox] { width:1.1em; height:1.1em; accent-color:var(--accent); }
+.settings input[type=range] { flex:1; accent-color:var(--accent); }
+.opacity-value { min-width:3em; text-align:right; font-variant-numeric:tabular-nums; }
 .widget-toolbar { display:flex; align-items:center; gap:6px; margin-bottom:8px; line-height:1.3; }
 .widget-toolbar .pywebview-drag-region { flex:1; padding:4px 0; color:var(--muted); font-size:.85em; cursor:move; }
 .widget-toolbar button {
