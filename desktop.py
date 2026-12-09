@@ -157,9 +157,8 @@ def connect_windows(main_window, widget):
         exstyle = -20  # GWL_EXSTYLE
         app_window, tool_window, layered = 0x40000, 0x80, 0x80000
         style = user32.GetWindowLongW(handle, exstyle)
-        # pywebview starts hidden windows through Opacity, which leaves them layered; a layered
-        # window draws WebView2 opaque, so drop it to keep the transparent background.
-        tool_style = (style & ~app_window & ~layered) | tool_window
+        # Keep it layered: the widget's alpha (style_widget) lives on the layered style.
+        tool_style = (style & ~app_window) | tool_window | layered
         if style != tool_style:
             user32.SetWindowLongW(handle, exstyle, tool_style)
 
@@ -168,11 +167,17 @@ def connect_windows(main_window, widget):
         background on Windows (it stays opaque), so the whole window gets the opacity and is
         sized to the card, with Windows 11 rounded corners."""
         form = widget.native
-        if abs(form.Opacity - SETTINGS["widget_opacity"]) > .001:
-            # Setting it again unchanged can fail on a layered window ("parameter is incorrect").
-            form.Opacity = SETTINGS["widget_opacity"]
+        handle = form.Handle.ToInt64()
+        set_tool_window()
+        # Set the alpha through Win32: WinForms' Opacity caches its state and does not reapply it
+        # once the layered style changes under it.
+        user32 = ctypes.windll.user32
+        user32.SetLayeredWindowAttributes.argtypes = (wintypes.HWND, wintypes.DWORD, ctypes.c_ubyte,
+                                                      wintypes.DWORD)
+        alpha = round(255 * SETTINGS["widget_opacity"])
+        user32.SetLayeredWindowAttributes(handle, 0, alpha, 2)  # LWA_ALPHA
         corner = ctypes.c_int(2)  # DWMWCP_ROUND
-        ctypes.windll.dwmapi.DwmSetWindowAttribute(form.Handle.ToInt64(), 33, ctypes.byref(corner),
+        ctypes.windll.dwmapi.DwmSetWindowAttribute(handle, 33, ctypes.byref(corner),
                                                    ctypes.sizeof(corner))
 
     def place_widget():
@@ -194,9 +199,8 @@ def connect_windows(main_window, widget):
     def sync_widget():
         def update():
             if away() and SETTINGS["widget_on_minimize"]:
-                style_widget()
                 widget.native.Show()
-                set_tool_window()
+                style_widget()
                 place_widget()
             else:
                 widget.native.Hide()
