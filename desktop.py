@@ -135,6 +135,7 @@ def connect_widget(main_window, widget):
         widget.hide()
 
     widget.events.before_show += place_widget
+    widget.events.loaded += sync_widget
     widget.expose(restore_app, hide_widget)
     main_window.events.minimized += sync_widget
     main_window.events.restored += sync_widget
