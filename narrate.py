@@ -21,6 +21,7 @@ import time
 import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from itertools import groupby
 import html
 import json
 import os
@@ -34,6 +35,11 @@ PORT = 8765
 URL = f"http://127.0.0.1:{PORT}/"
 IDLE_QUIT = 2 * 3600
 VOICES = ["pt-BR-FranciscaNeural", "pt-BR-AntonioNeural", "pt-BR-ThalitaMultilingualNeural"]
+
+STATIC_FILES = {
+    "/source-icons.svg": ("source-icons.svg", "image/svg+xml"),
+    "/voice-flags.woff2": ("assets/TwemojiCountryFlags.woff2", "font/woff2"),
+}
 
 LATEX_COLOR = re.compile(r"\$\\color\{([^}]*)\}\{\\text(?:sf)?\{(.*?)\}\}\$")
 LATEX_ANY = re.compile(r"\$([^$\n]*\\[^$\n]*)\$")
@@ -311,6 +317,10 @@ def local_time(stamp):
 
 
 PAGE_CSS = r"""
+@font-face {
+  font-family:"Voice Flags"; src:url("/voice-flags.woff2") format("woff2");
+  unicode-range:U+1F1E6-1F1FF;
+}
 [hidden] { display:none !important; }
 body { --side:19em; --maxw:min(97vw, calc(var(--side) + 5em + 112ch)); background:#1e1f22; color:#e6e6e6;
   font:clamp(19px, calc(0.5vw + 10px), 30px)/1.6 'Segoe UI',sans-serif; margin:0; }
@@ -328,6 +338,14 @@ header .line { display:flex; align-items:center; gap:.4em 1em; flex-wrap:wrap; f
 .grp + .grp { padding-left:1em; border-left:1px solid #444; }
 header button, header select { background:#33343a; color:#ddd; border:0; border-radius:6px; padding:.3em .8em; min-height:2em; cursor:pointer; font:inherit; }
 header button:hover, header select:hover { background:#41424b; }
+#voice { font-family:"Voice Flags", "Segoe UI", sans-serif; color-scheme:dark; }
+@supports (appearance: base-select) {
+  #voice, #voice::picker(select) { appearance:base-select; }
+  #voice::picker(select) { background:#27282e; color:#eee; border:1px solid #55565f; border-radius:6px; }
+  #voice optgroup > label { color:#b8b8c0; padding:.3em .65em; }
+  #voice option { padding:.3em .65em; }
+  #voice option:hover, #voice option:focus-visible { background:#41424b; }
+}
 header button.on { background:#6a4fd8; color:#fff; }
 .seg { display:inline-flex; gap:2px; }
 .seg button { border-radius:0; }
@@ -438,6 +456,26 @@ def source_icon(app):
     return f'<svg class="source-icon {app}" aria-hidden="true"><use href="/source-icons.svg#{app}"></use></svg>'
 
 
+def voice_locale(voice):
+    return voice.rsplit("-", 1)[0]
+
+
+def voice_options():
+    groups = []
+    for locale, voices in groupby(sorted(VOICES, key=voice_locale), key=voice_locale):
+        region = next((tag for tag in locale.split("-")[1:] if re.fullmatch(r"[A-Z]{2}", tag)), "")
+        flag = "".join(chr(0x1F1E6 + ord(letter) - ord("A")) for letter in region)
+        prefix = f"{flag} {locale}" if flag else locale
+        options = []
+        for voice in voices:
+            name = voice.rsplit("-", 1)[-1].removesuffix("Neural").removesuffix("Multilingual")
+            selected = " selected" if voice == VOICES[0] else ""
+            label = html.escape(f"{prefix} \u00b7 {name}")
+            options.append(f'<option value="{html.escape(voice)}"{selected}>{label}</option>')
+        groups.append(f'<optgroup label="{html.escape(locale)}">{"".join(options)}</optgroup>')
+    return "".join(groups)
+
+
 def render(replies):
     hues = hue_slots(replies)
     items = []
@@ -468,7 +506,7 @@ def render(replies):
         f'<button type="button" data-source="{app}" aria-pressed="true">{source_icon(app)}{label}</button>'
         for app, label in SOURCE_LABELS.items()
     )
-    voices = "".join(f"<option value='{v}'>{v.split('-')[2].replace('Neural', '').replace('Multilingual', '')}</option>" for v in VOICES)
+    voices = voice_options()
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Replies Narration</title>
 <style>{PAGE_CSS}</style></head><body>
@@ -544,7 +582,12 @@ document.getElementById('install').onclick = async e => {
 ppBtn.onclick = () => { if (player.src) player.paused ? player.play() : player.pause(); };
 let run = 0;
 let rate = parseFloat(localStorage.getItem('rate') || '1');
-voiceSel.value = localStorage.getItem('voice') || voiceSel.options[0].value;
+const savedVoice = localStorage.getItem('voice');
+if ([...voiceSel.options].some(option => option.value === savedVoice)) voiceSel.value = savedVoice;
+if (typeof Intl.DisplayNames === 'function') {
+  const languageNames = new Intl.DisplayNames([document.documentElement.lang], { type: 'language', languageDisplay: 'standard' });
+  voiceSel.querySelectorAll('optgroup').forEach(group => { group.label = languageNames.of(group.label); });
+}
 player.preservesPitch = true;
 
 // The sticky header's height as --hh, so scroll margins and the sidebar sit right below it.
@@ -889,10 +932,11 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, "application/json", json.dumps({"edge_tts": edge_tts_ready()}).encode())
         if self.path == "/ping":
             return self._send(200, "text/plain", b"narrate")
-        if self.path == "/source-icons.svg":
-            path = os.path.join(os.path.dirname(__file__), "source-icons.svg")
+        if self.path in STATIC_FILES:
+            filename, content_type = STATIC_FILES[self.path]
+            path = os.path.join(os.path.dirname(__file__), filename)
             with open(path, "rb") as f:
-                return self._send(200, "image/svg+xml", f.read())
+                return self._send(200, content_type, f.read())
         if self.path == "/stamp":
             replies = recent_replies()
             stamps = {}
