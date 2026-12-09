@@ -1,6 +1,6 @@
-"""Replies Narration: read and listen to Claude Code and Codex replies, with Microsoft's neural voices.
+"""Threadscast: read and listen to Claude Code and Codex replies, with Microsoft's neural voices.
 
-Run it (VS Code task "Replies Narration", Ctrl+Alt+O, set up by install.py) and it starts a small
+Run it (VS Code task "Threadscast", Ctrl+Alt+O, set up by install.py) and it starts a small
 local server on 127.0.0.1:8765 (once; later runs reuse it) and opens the page in the browser.
 The page lists the replies of the recently active Claude Code and Codex sessions (all projects, read
 from ~/.claude/projects and ~/.codex/sessions), newest first, each with its conversation's title and color and
@@ -440,10 +440,10 @@ addEventListener('storage', event => {
 def render_usage_widget():
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Replies Narration usage</title><script>{THEME_JS}</script>
+<title>Threadscast usage</title><script>{THEME_JS}</script>
 <link rel="stylesheet" href="/app.css"></head><body class="usage-widget"><div class="widget-card">
 <div class="widget-toolbar">
-  <span class="pywebview-drag-region">Replies Narration</span>
+  <span class="pywebview-drag-region">Threadscast</span>
   <button type="button" id="open-app" disabled>Open app</button>
   <button type="button" id="hide-widget" aria-label="Hide widget" title="Hide widget" disabled>&times;</button>
 </div>
@@ -514,7 +514,7 @@ def render(replies):
     voices = voice_options()
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Replies Narration</title>
+<title>Threadscast</title>
 <script>{THEME_JS}</script>
 <link rel="stylesheet" href="/app.css"></head><body>
 <div class="orbit-scene" aria-hidden="true"></div>

@@ -113,7 +113,7 @@ def claude_limits(cli):
 def codex_limits(cli):
     requests = [
         {"id": 0, "method": "initialize", "params": {
-            "clientInfo": {"name": "replies_narration", "version": "1"},
+            "clientInfo": {"name": "threadscast", "version": "1"},
         }},
         {"method": "initialized"},
         {"id": 1, "method": "account/rateLimits/read"},

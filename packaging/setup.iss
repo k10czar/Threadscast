@@ -1,17 +1,18 @@
 #ifndef AppVersion
-  #define AppVersion "1.0.4"
+  #define AppVersion "1.1.0"
 #endif
 #ifndef WebViewBootstrapper
   #error "Set WebViewBootstrapper to the signed Microsoft bootstrapper."
 #endif
-#define AppName "Replies Narration"
+#define AppName "Threadscast"
+; The id keeps the first name so this setup updates an earlier Replies Narration install.
 #define AppId "RepliesNarration.Desktop"
 
 [Setup]
 AppId={#AppId}
 AppName={#AppName}
 AppVersion={#AppVersion}
-AppPublisher=Replies Narration
+AppPublisher=Threadscast
 DefaultDirName={localappdata}\Programs\{#AppName}
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
@@ -21,7 +22,7 @@ AppMutex=Local\{#AppId}
 UninstallDisplayIcon={app}\{#AppName}.exe
 SetupIconFile=app.ico
 OutputDir=..\dist
-OutputBaseFilename=RepliesNarration-Setup-x64
+OutputBaseFilename=Threadscast-Setup-x64
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
@@ -29,6 +30,11 @@ WizardStyle=modern
 [Files]
 Source: "..\dist\Replies Narration\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#WebViewBootstrapper}"; DestName: "MicrosoftEdgeWebview2Setup.exe"; Flags: dontcopy
+
+[InstallDelete]
+; Left by Replies Narration, the app's earlier name.
+Type: files; Name: "{userprograms}\Replies Narration.lnk"
+Type: files; Name: "{app}\Replies Narration.exe"
 
 [Icons]
 Name: "{userprograms}\{#AppName}"; Filename: "{app}\{#AppName}.exe"; WorkingDir: "{app}"; AppUserModelID: "{#AppId}"

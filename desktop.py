@@ -1,4 +1,4 @@
-"""Windows entry point for the installed Replies Narration application."""
+"""Windows entry point for the installed Threadscast application."""
 
 import ctypes
 import json
@@ -9,20 +9,24 @@ import logging
 import os
 from pathlib import Path
 import secrets
+import shutil
 from threading import Thread
 from time import sleep
 
 from narrate import Handler, render_usage_widget
 
 
-APP_NAME = "Replies Narration"
-WIDGET_NAME = "Replies Narration usage"
+APP_NAME = "Threadscast"
+WIDGET_NAME = "Threadscast usage"
+# Kept from the app's first name: the installer, the single-instance mutex and the taskbar
+# group use it, so an update replaces the earlier install instead of adding a second one.
 APP_ID = "RepliesNarration.Desktop"
 MUTEX_NAME = f"Local\\{APP_ID}"
 HOST = "127.0.0.1"
 PORT = 8766
 ORIGIN = f"http://{HOST}:{PORT}"
 PROFILE = Path(os.environ.get("LOCALAPPDATA", Path.home())) / APP_NAME
+OLD_PROFILE = PROFILE.with_name("Replies Narration")  # settings and WebView2 storage before the rename
 COOKIE_NAME = "replies_desktop"
 SETTINGS_FILE = PROFILE / "settings.json"
 DEFAULT_SETTINGS = {"widget_on_minimize": True, "minimize_to_tray": False, "close_to_tray": False,
@@ -332,6 +336,8 @@ def main():
         if error == 183:  # ERROR_ALREADY_EXISTS
             show_existing_window()
             return
+        if not PROFILE.exists() and OLD_PROFILE.is_dir():
+            shutil.copytree(OLD_PROFILE, PROFILE)  # keeps preferences, theme and voice from before the rename
         PROFILE.mkdir(parents=True, exist_ok=True)
         logfile = PROFILE / "desktop.log"
         logging.basicConfig(filename=logfile, encoding="utf-8")
@@ -340,7 +346,7 @@ def main():
         except Exception:
             logging.exception("Desktop startup failed")
             ctypes.windll.user32.MessageBoxW(
-                None, f"Replies Narration could not open. See the log at:\n{logfile}",
+                None, f"Threadscast could not open. See the log at:\n{logfile}",
                 APP_NAME, 0x10,
             )
     finally:

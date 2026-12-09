@@ -1,6 +1,6 @@
-"""Install Replies Narration for this user: edge-tts, plus a VS Code task and a key binding.
+"""Install Threadscast for this user: edge-tts, plus a VS Code task and a key binding.
 
-    python install.py              install (task "Replies Narration" on Ctrl+Alt+O)
+    python install.py              install (task "Threadscast" on Ctrl+Alt+O)
     python install.py --key ctrl+shift+alt+n   use another key
     python install.py --uninstall  remove the task and the key binding
 
@@ -14,8 +14,8 @@ import shutil
 import subprocess
 import sys
 
-LABEL = "Replies Narration"
-OLD_LABELS = ("Claude Narrator", "Ouvir Claude")  # earlier name of the task
+LABEL = "Threadscast"
+OLD_LABELS = ("Replies Narration", "Claude Narrator", "Ouvir Claude")  # earlier names of the task
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPT = os.path.join(HERE, "narrate.py").replace("\\", "/")
 

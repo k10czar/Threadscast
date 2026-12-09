@@ -34,12 +34,12 @@ def webview_bootstrapper():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--inno", type=Path, required=True, help="Path to the Inno Setup ISCC.exe compiler")
-    parser.add_argument("--version", default="1.0.4")
+    parser.add_argument("--version", default="1.1.0")
     args = parser.parse_args()
     compiler = args.inno.resolve(strict=True)
     subprocess.run([
         sys.executable, "-m", "PyInstaller", "--noconfirm", "--windowed", "--onedir",
-        "--name", "Replies Narration", "--icon", "packaging/app.ico",
+        "--name", "Threadscast", "--icon", "packaging/app.ico",
         "--add-data", "packaging/app.ico:packaging", "--add-data", "assets:assets",
         "--add-data", "source-icons.svg:.", "--collect-all", "webview",
         "--collect-all", "pythonnet", "--collect-all", "clr_loader", "desktop.py",

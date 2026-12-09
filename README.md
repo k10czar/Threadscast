@@ -1,8 +1,8 @@
-# 🎧 Replies Narration
+# 🎧 Threadscast
 
 Read and listen to the replies of your coding agents, [Claude Code](https://claude.com/claude-code) and [Codex](https://github.com/openai/codex), in a browser page, with natural voices, adjustable speed and a highlight that follows the reading.
 
-Replies Narration gives Claude Code and Codex a shared read-aloud page. It collects replies from recent conversations across your projects.
+Threadscast gives Claude Code and Codex a shared read-aloud page: it casts your many agent threads into one place to read and listen. It collects replies from recent conversations across your projects. It was called Replies Narration before.
 
 ## ✨ What it does
 
@@ -38,23 +38,23 @@ browser ──GET /────► server reads ~/.claude/projects/*/*.jsonl ─
 
 ### Windows desktop app
 
-Run the installer and open **Replies Narration** from the Start menu. The app runs the local service while its window is open and saves your preferences in its own Windows profile. Minimize the app to keep the Claude and Codex limits visible in a floating widget. Click Open app to restore the main window, or hide the widget until the next time you minimize. It uses the Microsoft Edge WebView2 Runtime, which Setup installs if needed.
+Run the installer and open **Threadscast** from the Start menu. The app runs the local service while its window is open and saves your preferences in its own Windows profile. It updates a Replies Narration install in place and keeps its preferences. Minimize the app to keep the Claude and Codex limits visible in a floating, translucent widget, with the number of new replies since the app opened. Click Open app to restore the main window, or hide the widget until the next time you minimize. **⚙ Settings** in the toolbar turns the widget on or off, sets its opacity, and can send the app to the system tray when you minimize or close it. With close to tray on, quit from the tray icon's menu. It uses the Microsoft Edge WebView2 Runtime, which Setup installs if needed.
 
-To build the installer from this checkout, use 64-bit Python and [Inno Setup](https://jrsoftware.org/inno-setup/downloads). Install the build dependencies with `python -m pip install -r requirements-desktop.txt`, then run `python packaging/build.py --inno 'C:/path/to/ISCC.exe'` in PowerShell. The installer is written to `dist/RepliesNarration-Setup-x64.exe`.
+To build the installer from this checkout, use 64-bit Python and [Inno Setup](https://jrsoftware.org/inno-setup/downloads). Install the build dependencies with `python -m pip install -r requirements-desktop.txt`, then run `python packaging/build.py --inno 'C:/path/to/ISCC.exe'` in PowerShell. The installer is written to `dist/Threadscast-Setup-x64.exe`.
 
 ### Run from source in a browser
 
 Requires Python 3.10+ and, for the shortcut, VS Code.
 
 ```
-git clone https://github.com/k10czar/RepliesNarration.git
-cd RepliesNarration
+git clone https://github.com/k10czar/Threadscast.git
+cd Threadscast
 python install.py
 ```
 
 The installer:
 1. installs `edge-tts` with pip;
-2. adds a **user task** "Replies Narration" to VS Code (`tasks.json`) that runs `narrate.py` from this folder;
+2. adds a **user task** "Threadscast" to VS Code (`tasks.json`) that runs `narrate.py` from this folder;
 3. binds it to **Ctrl+Alt+O** (`keybindings.json`). Use `--key` to pick another key: `python install.py --key ctrl+shift+alt+n`.
 
 VS Code's files are backed up as `*.bak` before the first change, and the installer drops their comments. Keep the folder where you cloned it, or run the installer again after moving it.
