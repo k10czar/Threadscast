@@ -89,7 +89,9 @@ header button.on { background:#4a416e; border-color:#8272b9; color:#f7f4ff; }
 #speedLabel { color:var(--fg); min-width:3.3em; font-variant-numeric:tabular-nums; }
 #status { color:#f0bc8a; max-width:16em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 #status:empty { display:none; }
-.hints { margin-left:auto; color:var(--muted); font-size:.91em; }
+/* Settings sits at the far right, where programs keep it; the key hints get their own line under it. */
+#settings-grp { margin-left:auto; }
+.hints { flex-basis:100%; text-align:right; color:var(--muted); font-size:.91em; }
 #refresh.new { background:#285942; color:#effff6; animation:pulse 2s ease-in-out 3; }
 @keyframes pulse { 50% { box-shadow:0 0 0 4px #62a28050; } }
 @media (prefers-reduced-motion: reduce) { #refresh.new { animation:none; } }
@@ -223,7 +225,8 @@ article :is(h2,h3,h4,p,li,tr).reading { background:oklch(30% .09 var(--hue));
 .usage-widget { box-sizing:border-box; margin:0; font-size:15px; overflow:hidden; }
 .widget-card { padding:8px 10px; }
 :where([data-theme="light"], [data-theme="paper"]):has(body.usage-widget),
-:where([data-theme="light"], [data-theme="paper"]) body.usage-widget { background:#fbf6ec !important; }
+:where([data-theme="light"]) body.usage-widget { background:#fbf6ec !important; }
+:where([data-theme="paper"]):has(body.usage-widget), :where([data-theme="paper"]) body.usage-widget { background:#ebdfc6 !important; }
 .usage-widget .usage { background:transparent !important; box-shadow:none; padding:0; }
 .widget-new { margin:.5em 0 0; font-size:.86em; color:var(--muted); }
 .widget-new b { color:var(--fg); font-variant-numeric:tabular-nums; }
@@ -270,7 +273,7 @@ article :is(h2,h3,h4,p,li,tr).reading { background:oklch(30% .09 var(--hue));
 
 /* Light theme */
 :root[data-theme="light"] { color-scheme:light; background:#e9eaf0; }
-:root[data-theme="paper"] { color-scheme:light; background:#e9ddc5; }
+:root[data-theme="paper"] { color-scheme:light; background:#ddcfb2; }
 :where([data-theme="light"], [data-theme="paper"]) body {
   --fg:#202635;
   --muted:#4c566d;
@@ -353,35 +356,35 @@ article :is(h2,h3,h4,p,li,tr).reading { background:oklch(30% .09 var(--hue));
   --muted:#60523e;
   --edge:#886c454d;
   --accent:#80552d;
-  --control:#efe1c7;
-  --control-hover:#e9d6b3;
-  background:radial-gradient(ellipse at 22% 0%, #fcf3dc 0%, transparent 60%),
-    linear-gradient(155deg, #f5ead2, #ede0c5 62%, #e6d7b9);
+  --control:#e4d3b2;
+  --control-hover:#dac59e;
+  background:radial-gradient(ellipse at 22% 0%, #eddfbf 0%, transparent 60%),
+    linear-gradient(155deg, #e6d8ba, #ddcdac 62%, #d5c3a0);
 }
 :where([data-theme="paper"]) :focus-visible { outline-color:var(--accent); }
 :where([data-theme="paper"]) header {
-  background:linear-gradient(100deg, #fbf2e0fa, #f4e7cefa);
+  background:linear-gradient(100deg, #ece0c6fa, #e4d5b6fa);
   box-shadow:0 .25rem 1rem #6047211a;
 }
 :where([data-theme="paper"]) kbd { background:var(--control); }
 :where([data-theme="paper"]) #voice::picker(select),
-:where([data-theme="paper"]) .sources button { background:#fbf1de; }
+:where([data-theme="paper"]) .sources button { background:#ede1c8; }
 :where([data-theme="paper"]) .sources button[aria-pressed="false"] { background:var(--control); }
 :where([data-theme="paper"]) .sources button:hover { background:var(--control-hover); }
-:where([data-theme="paper"]) .usage { background:linear-gradient(145deg, #fbf3e2, #f1e3ca); }
+:where([data-theme="paper"]) .usage { background:linear-gradient(145deg, #ede1c8, #e3d3b4); }
 :where([data-theme="paper"]) .ci {
   background:linear-gradient(var(--thread), var(--thread)) bottom left / calc(var(--p, 0) * 100%) 2px no-repeat,
-    linear-gradient(115deg, color-mix(in oklab, var(--tile-tint, oklch(96% .025 var(--hue))) 65%, #f5e2b6), #fbf1df 94%);
+    linear-gradient(115deg, color-mix(in oklab, var(--tile-tint, oklch(92% .025 var(--hue))) 55%, #e6d2a8), #ece0c7 94%);
 }
 :where([data-theme="paper"]) article {
-  background:linear-gradient(145deg, color-mix(in oklab, oklch(97.5% .018 var(--hue)) 58%, #f6e5bd), #fcf4e4 83%);
+  background:linear-gradient(145deg, color-mix(in oklab, oklch(93% .02 var(--hue)) 50%, #e9d7b0), #efe4cc 83%);
   box-shadow:0 .45rem 1.6rem #60472115;
 }
-:where([data-theme="paper"]) pre, :where([data-theme="paper"]) th { background:#f2e6ce; }
+:where([data-theme="paper"]) pre, :where([data-theme="paper"]) th { background:#e5d6b8; }
 :where([data-theme="paper"]) .say.on,
 :where([data-theme="paper"]) header button.on { background:#79512e; }
 :where([data-theme="paper"]) article :is(h2,h3,h4,p,li,tr).reading {
-  --reading-bg:color-mix(in oklab, oklch(91% .052 var(--hue)) 55%, #f4e4bd);
+  --reading-bg:color-mix(in oklab, oklch(87% .055 var(--hue)) 55%, #e2cf9f);
 }
 
 @media (max-width: 72em) { .hints { display:none; } }
