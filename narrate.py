@@ -71,7 +71,10 @@ LINK = re.compile(r"\[([^\]]+)\]\(([^)]+)\)")
 
 
 def css_color(name):
-    return "#" + name if re.fullmatch(r"[0-9A-Fa-f]{6}", name) else name
+    """A CSS color name or a bare hex; anything else (it lands in a style attribute) falls back."""
+    if re.fullmatch(r"[0-9A-Fa-f]{6}", name):
+        return "#" + name
+    return name if re.fullmatch(r"[A-Za-z]{1,30}", name) else "inherit"
 
 
 def inline(text):
@@ -1017,9 +1020,32 @@ AUDIO_CACHE = AudioCache()
 last_hit = time.time()
 
 
+MAX_BODY = 64 * 1024
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
+
+    def own_origin(self):
+        return f"http://127.0.0.1:{self.server.server_port}"
+
+    def trusted_host(self):
+        # A page on another site can rebind its DNS name to 127.0.0.1: the Host header gives it away.
+        return self.headers.get("Host") in (f"127.0.0.1:{self.server.server_port}", f"localhost:{self.server.server_port}")
+
+    def from_other_site(self):
+        # Browsers name the requesting site; scripts (narrate.py --stop) send neither header.
+        site = self.headers.get("Sec-Fetch-Site")
+        origin = self.headers.get("Origin")
+        return (site not in (None, "same-origin", "none")
+                or origin not in (None, self.own_origin(), self.own_origin().replace("127.0.0.1", "localhost")))
+
+    def read_json(self):
+        length = int(self.headers.get("Content-Length", 0))
+        if not 0 < length <= MAX_BODY:
+            raise ValueError("bad body size")
+        return json.loads(self.rfile.read(length))
 
     def _send(self, code, kind, data):
         self.send_response(code)
@@ -1031,8 +1057,12 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         global last_hit
+        if not self.trusted_host():
+            return self.send_error(403)
         last_hit = time.time()
         if self.path == "/quit":
+            if self.from_other_site():
+                return self.send_error(403)
             self._send(200, "text/plain", b"bye")
             threading.Thread(target=lambda: (time.sleep(0.2), os._exit(0)), daemon=True).start()
             return
@@ -1064,6 +1094,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         global last_hit
+        if not self.trusted_host() or self.from_other_site() or self.headers.get("Origin") is None:
+            return self.send_error(403)
         last_hit = time.time()
         if self.path == "/install":
             proc = subprocess.run([sys.executable, "-m", "pip", "install", "--upgrade", "edge-tts"],
@@ -1073,7 +1105,7 @@ class Handler(BaseHTTPRequestHandler):
             log = "" if ok else (proc.stderr or proc.stdout)[-400:]
             return self._send(200, "application/json", json.dumps({"ok": ok, "log": log}).encode())
         try:
-            req = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
+            req = self.read_json()
             voice = req["voice"] if req.get("voice") in VOICES else VOICES[0]
             text = req["text"][:3000]
             key = hashlib.sha1((voice + "|" + text).encode("utf-8")).hexdigest()

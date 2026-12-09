@@ -112,7 +112,7 @@ class DesktopHandler(Handler):
             return self.send_error(404)
         if self.path == "/settings":
             try:
-                save_settings(json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0)))))
+                save_settings(self.read_json())
             except (ValueError, TypeError):
                 return self.send_error(400)
             return self._send(200, "application/json", json.dumps(SETTINGS).encode())
