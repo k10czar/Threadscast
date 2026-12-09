@@ -34,7 +34,7 @@ def webview_bootstrapper():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--inno", type=Path, required=True, help="Path to the Inno Setup ISCC.exe compiler")
-    parser.add_argument("--version", default="1.0.0")
+    parser.add_argument("--version", default="1.0.1")
     args = parser.parse_args()
     compiler = args.inno.resolve(strict=True)
     subprocess.run([
