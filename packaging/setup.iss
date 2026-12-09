@@ -1,0 +1,61 @@
+#ifndef AppVersion
+  #define AppVersion "1.0.0"
+#endif
+#ifndef WebViewBootstrapper
+  #error "Set WebViewBootstrapper to the signed Microsoft bootstrapper."
+#endif
+#define AppName "Replies Narration"
+#define AppId "RepliesNarration.Desktop"
+
+[Setup]
+AppId={#AppId}
+AppName={#AppName}
+AppVersion={#AppVersion}
+AppPublisher=Replies Narration
+DefaultDirName={localappdata}\Programs\{#AppName}
+DisableProgramGroupPage=yes
+PrivilegesRequired=lowest
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+AppMutex=Local\{#AppId}
+UninstallDisplayIcon={app}\{#AppName}.exe
+SetupIconFile=app.ico
+OutputDir=..\dist
+OutputBaseFilename=RepliesNarration-Setup-x64
+Compression=lzma2
+SolidCompression=yes
+WizardStyle=modern
+
+[Files]
+Source: "..\dist\Replies Narration\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#WebViewBootstrapper}"; DestName: "MicrosoftEdgeWebview2Setup.exe"; Flags: dontcopy
+
+[Icons]
+Name: "{userprograms}\{#AppName}"; Filename: "{app}\{#AppName}.exe"; WorkingDir: "{app}"; AppUserModelID: "{#AppId}"
+
+[Run]
+Filename: "{app}\{#AppName}.exe"; Description: "Open {#AppName}"; Flags: nowait postinstall skipifsilent
+
+[Code]
+function HasWebView2: Boolean;
+var
+  Key, Version: String;
+begin
+  Key := 'SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}';
+  Result :=
+    (RegQueryStringValue(HKLM32, Key, 'pv', Version) and (Version <> '') and (Version <> '0.0.0.0')) or
+    (RegQueryStringValue(HKCU, Key, 'pv', Version) and (Version <> '') and (Version <> '0.0.0.0'));
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  ExitCode: Integer;
+begin
+  Result := '';
+  if HasWebView2 then
+    exit;
+  ExtractTemporaryFile('MicrosoftEdgeWebview2Setup.exe');
+  if not Exec(ExpandConstant('{tmp}\MicrosoftEdgeWebview2Setup.exe'), '/silent /install', '',
+    SW_HIDE, ewWaitUntilTerminated, ExitCode) or (ExitCode <> 0) or not HasWebView2 then
+    Result := 'The Microsoft Edge WebView2 Runtime could not be installed. Install the runtime and run this setup again.';
+end;

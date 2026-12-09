@@ -1,0 +1,54 @@
+"""Build the Windows app and its per-user installer."""
+
+import argparse
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+from urllib.request import urlopen
+
+
+ROOT = Path(__file__).resolve().parents[1]
+BOOTSTRAPPER_URL = "https://go.microsoft.com/fwlink/p/?LinkId=2124703"
+
+
+def webview_bootstrapper():
+    path = ROOT / "build" / "MicrosoftEdgeWebView2Setup.exe"
+    if not path.exists():
+        download = path.with_suffix(".download")
+        with urlopen(BOOTSTRAPPER_URL, timeout=30) as response, download.open("wb") as file:
+            shutil.copyfileobj(response, file)
+        download.replace(path)
+
+    check_signature = (
+        "$signature = Get-AuthenticodeSignature -LiteralPath $env:REPLIES_WEBVIEW_BOOTSTRAPPER; "
+        "if ($signature.Status -ne 'Valid' -or "
+        "$signature.SignerCertificate.Subject -notmatch 'CN=Microsoft Corporation') { exit 1 }"
+    )
+    subprocess.run(["powershell.exe", "-NoProfile", "-Command", check_signature], check=True,
+                   env={**os.environ, "REPLIES_WEBVIEW_BOOTSTRAPPER": str(path)})
+    return path
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--inno", type=Path, required=True, help="Path to the Inno Setup ISCC.exe compiler")
+    parser.add_argument("--version", default="1.0.0")
+    args = parser.parse_args()
+    compiler = args.inno.resolve(strict=True)
+    subprocess.run([
+        sys.executable, "-m", "PyInstaller", "--noconfirm", "--windowed", "--onedir",
+        "--name", "Replies Narration", "--icon", "packaging/app.ico",
+        "--add-data", "packaging/app.ico:packaging", "--add-data", "assets:assets",
+        "--add-data", "source-icons.svg:.", "--collect-all", "webview",
+        "--collect-all", "pythonnet", "--collect-all", "clr_loader", "desktop.py",
+    ], cwd=ROOT, check=True)
+    bootstrapper = webview_bootstrapper()
+    subprocess.run([str(compiler), f"/DAppVersion={args.version}",
+                    f"/DWebViewBootstrapper={bootstrapper}", "packaging/setup.iss"],
+                   cwd=ROOT, check=True)
+
+
+if __name__ == "__main__":
+    main()
