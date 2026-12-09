@@ -382,7 +382,7 @@ THEME_JS = r"""
 const systemTheme = matchMedia('(prefers-color-scheme: light)');
 const savedTheme = () => localStorage.getItem('theme') || 'system';
 const applyTheme = theme => document.documentElement.dataset.theme =
-  theme === 'system' ? (systemTheme.matches ? 'light' : 'orbit') : theme;
+  theme === 'system' ? (systemTheme.matches ? 'paper' : 'orbit') : theme;
 applyTheme(savedTheme());
 systemTheme.addEventListener('change', () => applyTheme(savedTheme()));
 addEventListener('storage', event => {
@@ -460,7 +460,7 @@ def render(replies):
 <span class="grp seg"><button data-rate="1">1x</button><button data-rate="1.25">1,25x</button><button data-rate="1.5">1,5x</button><button data-rate="1.75">1,75x</button><button data-rate="2">2x</button></span>
 <span class="grp"><label for="voice">Voice</label><select id="voice" aria-label="Voice">{voices}</select></span>
 <span class="grp"><button id="refresh" title="Bring in new replies without reloading (R)">🔄 Refresh</button><button id="wide" title="Let the text use the full width">↔ Full width</button><span id="status"></span></span>
-<span class="grp"><label for="theme">Theme</label><select id="theme"><option value="system">System</option><option value="light">Light</option><option value="orbit">Orbit</option><option value="dark">Dark</option></select></span>
+<span class="grp"><label for="theme">Theme</label><select id="theme"><option value="system">System</option><option value="paper">Paper</option><option value="light">Light</option><option value="orbit">Orbit</option><option value="dark">Dark</option></select></span>
 <span class="hints" title="Space pause · Esc stop · j/k next/previous card · [ ] previous/next reply of the conversation · l read the top card · + - speed · click a paragraph to read from there"><kbd>Space</kbd> pause · <kbd>Esc</kbd> stop · <kbd>j</kbd><kbd>k</kbd> cards · <kbd>[</kbd><kbd>]</kbd> conversation · <kbd>l</kbd> read</span>
 </div>
 <div class="line setup" id="setup" hidden>⚠ <b>edge-tts is not installed</b>: the page works, but it cannot speak.
