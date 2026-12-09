@@ -378,6 +378,43 @@ def usage_panel():
     )
 
 
+THEME_JS = r"""
+const systemTheme = matchMedia('(prefers-color-scheme: light)');
+const savedTheme = () => localStorage.getItem('theme') || 'system';
+const applyTheme = theme => document.documentElement.dataset.theme =
+  theme === 'system' ? (systemTheme.matches ? 'light' : 'orbit') : theme;
+applyTheme(savedTheme());
+systemTheme.addEventListener('change', () => applyTheme(savedTheme()));
+addEventListener('storage', event => {
+  if (event.key === 'theme') applyTheme(savedTheme());
+});
+"""
+
+
+def render_usage_widget():
+    return f"""<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Replies Narration usage</title><script>{THEME_JS}</script>
+<link rel="stylesheet" href="/app.css"></head><body class="usage-widget">
+<div class="widget-toolbar">
+  <span class="pywebview-drag-region">Replies Narration</span>
+  <button type="button" id="open-app" disabled>Open app</button>
+  <button type="button" id="hide-widget" aria-label="Hide widget" title="Hide widget" disabled>&times;</button>
+</div>
+{usage_panel()}
+<script>{USAGE_JS}
+addEventListener('pywebviewready', () => {{
+  const open = document.getElementById('open-app');
+  const hide = document.getElementById('hide-widget');
+  open.onclick = () => window.pywebview.api.restore_app();
+  hide.onclick = () => window.pywebview.api.hide_widget();
+  open.disabled = false;
+  hide.disabled = false;
+}});
+</script>
+</body></html>"""
+
+
 def render(replies):
     hues = hue_slots(replies)
     items = []
@@ -415,13 +452,7 @@ def render(replies):
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Replies Narration</title>
-<script>
-const systemTheme = matchMedia('(prefers-color-scheme: light)');
-const savedTheme = () => localStorage.getItem('theme') || 'system';
-const applyTheme = theme => document.documentElement.dataset.theme =
-  theme === 'system' ? (systemTheme.matches ? 'light' : 'orbit') : theme;
-applyTheme(savedTheme());
-</script>
+<script>{THEME_JS}</script>
 <link rel="stylesheet" href="/app.css"></head><body>
 <div class="orbit-scene" aria-hidden="true"></div>
 <header><div class="hwrap"><div class="line">
@@ -530,7 +561,6 @@ themeSelect.onchange = () => {
   applyTheme(themeSelect.value);
   localStorage.setItem('theme', themeSelect.value);
 };
-systemTheme.addEventListener('change', () => applyTheme(themeSelect.value));
 
 function setRate(r) {
   rate = Math.min(3, Math.max(0.5, Math.round(r * 100) / 100));
@@ -891,7 +921,8 @@ async function refreshUsage() {
   showUsage();
 }
 refreshUsage();
-setInterval(refreshUsage, Number(usagePanel.dataset.interval) * 1000);
+setInterval(() => { if (!document.hidden) refreshUsage(); }, Number(usagePanel.dataset.interval) * 1000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshUsage(); });
 setInterval(() => { if (Object.keys(latestUsage).length) showUsage(); }, 15000);
 """
 
