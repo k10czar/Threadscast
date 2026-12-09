@@ -170,6 +170,7 @@ def turns(transcript):
 
 
 CODEX_DIR = os.path.join(HOME, ".codex")
+CODEX_TOOL_RECORD = re.compile(r"^\[external_agent_tool_(?:call|result)[:\]]")
 
 
 def codex_titles():
@@ -208,7 +209,8 @@ def codex_turns(transcript):
                 continue
             kind, payload = entry.get("type"), entry.get("payload") or {}
             if kind == "session_meta":
-                if payload.get("thread_source", "user") != "user":
+                source = payload.get("source")
+                if payload.get("thread_source", "user") != "user" or (isinstance(source, dict) and "subagent" in source):
                     return None
                 sid, project = payload.get("id"), payload.get("cwd")
             elif kind == "response_item" and payload.get("role") == "user" and first_prompt is None:
@@ -222,8 +224,9 @@ def codex_turns(transcript):
                 texts = []
             elif kind == "response_item" and payload.get("type") == "message" and payload.get("role") == "assistant":
                 for block in payload.get("content") or []:
-                    if block.get("type") == "output_text" and block.get("text", "").strip():
-                        texts.append(block["text"])
+                    text = block.get("text") or ""
+                    if block.get("type") == "output_text" and text.strip() and not CODEX_TOOL_RECORD.match(text.lstrip()):
+                        texts.append(text)
                         when = entry.get("timestamp", when)
     flush()
     first_reply = result[0][1].strip().lstrip("#* ").splitlines()[0][:60] if result else None
