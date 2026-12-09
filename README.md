@@ -15,6 +15,7 @@ Replies Narration gives Claude Code and Codex a shared read-aloud page. It colle
 - 🔊 **Narration.** 🔊 reads a reply from the top, and a click on any paragraph starts reading there. The block being read is highlighted, and a bar under the toolbar shows a play/pause button, the conversation, *reply N of M* and *part N of M*. Space pauses and Esc stops.
 - ⏩ **Speed from 0.5× to 3×,** with a slider and presets. The speed changes live, without restarting the sentence.
 - ⚡ **No waiting between sentences.** While a block plays, the next ones are generated one at a time, up to 4 ahead. When the session cache reaches 500 clips or 100 MB, it discards the least recently used clips down to half the limit reached. The last played clip is kept.
+- ⬇️ **Buffer audio.** Use Buffer on a reply or the arrow in a conversation row to prepare its shown replies with the selected voice. The toolbar shows the clips being prepared, and the controls show which clips are still cached.
 - 🔄 **New replies without reloading.** Every 15 s the 🔄 button turns green with the number of new replies. A click (or R) brings them in without stopping the voice. F5 works too.
 - ⚠️ **Missing edge-tts?** The page says so and offers an *Install it now* button, which runs `pip install edge-tts` for the server's Python.
 
