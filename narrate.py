@@ -342,12 +342,11 @@ def voice_options():
     for locale, voices in groupby(sorted(VOICES, key=voice_locale), key=voice_locale):
         region = next((tag for tag in locale.split("-")[1:] if re.fullmatch(r"[A-Z]{2}", tag)), "")
         flag = "".join(chr(0x1F1E6 + ord(letter) - ord("A")) for letter in region)
-        prefix = f"{flag} {locale}" if flag else locale
         options = []
         for voice in voices:
             name = voice.rsplit("-", 1)[-1].removesuffix("Neural").removesuffix("Multilingual")
             selected = " selected" if voice == VOICES[0] else ""
-            label = html.escape(f"{prefix} \u00b7 {name}")
+            label = html.escape(f"{flag} {name}" if flag else name)
             options.append(f'<option value="{html.escape(voice)}"{selected}>{label}</option>')
         groups.append(f'<optgroup label="{html.escape(locale)}">{"".join(options)}</optgroup>')
     return "".join(groups)
