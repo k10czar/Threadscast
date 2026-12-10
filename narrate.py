@@ -258,7 +258,7 @@ def turns(transcript):
                         texts.append(block["text"])
                         when = entry.get("timestamp", when)
     flush()
-    title = custom or ai or first_prompt or "Untitled conversation"
+    title = custom or ai or first_prompt or "Untitled thread"
     project = os.path.basename((project or "").rstrip("\\/")) or "?"
     return title, project, result
 
@@ -324,7 +324,7 @@ def codex_turns(transcript):
                         when = entry.get("timestamp", when)
     flush()
     first_reply = result[0][1].strip().lstrip("#* ").splitlines()[0][:60] if result else None
-    title = codex_titles().get(sid) or first_prompt or first_reply or "Codex conversation"
+    title = codex_titles().get(sid) or first_prompt or first_reply or "Codex thread"
     project = os.path.basename((project or "").rstrip("\\/")) or "?"
     return title, project, result
 
@@ -590,13 +590,13 @@ def render(replies):
     items = []
     for r in replies:
         if r["n"] == 0:
-            off = "First reply of this conversation"
+            off = "First reply of this thread"
         else:
             off = f"Earlier replies not listed ({r['n']})"
         older = nav_button("old", "▼ previous", f"{r['sid']}-{r['n'] - 1}" if r["prev"] else "", off,
-                           "Previous reply of this conversation")
+                           "Previous reply of this thread")
         newer = nav_button("new", "▲ next", f"{r['sid']}-{r['n'] + 1}" if r["next"] else "",
-                           "Latest reply listed", "Next reply of this conversation")
+                           "Latest reply listed", "Next reply of this thread")
         revision = hashlib.sha1(json.dumps(r, sort_keys=True).encode()).hexdigest()[:16]
         items.append(
             f"<article id='{r['sid']}-{r['n']}' style='--hue:{hues[r['sid']]}' data-sid='{r['sid']}' data-revision='{revision}' "
@@ -633,7 +633,7 @@ def render(replies):
 <span class="grp"><button id="refresh" title="Bring in new replies without reloading (R)">🔄 Refresh</button><button id="wide" title="Let the text use the full width">↔ Full width</button><span id="status"></span></span>
 <span class="grp"><label for="theme">Theme</label><select id="theme"><option value="system">System</option><option value="paper">Paper</option><option value="light">Light</option><option value="orbit">Orbit</option><option value="dark">Dark</option></select></span>
 <span class="grp" id="settings-grp"><button id="settings-btn" aria-expanded="false" aria-controls="settings" title="Settings">⚙ Settings</button></span>
-<span class="hints" title="Space pause · Esc stop · j/k next/previous card · [ ] previous/next reply of the conversation · l read the top card · + - speed · click a paragraph to read from there"><kbd>Space</kbd> pause · <kbd>Esc</kbd> stop · <kbd>j</kbd><kbd>k</kbd> cards · <kbd>[</kbd><kbd>]</kbd> conversation · <kbd>l</kbd> read</span>
+<span class="hints" title="Space pause · Esc stop · j/k next/previous card · [ ] previous/next reply of the thread · l read the top card · + - speed · click a paragraph to read from there"><kbd>Space</kbd> pause · <kbd>Esc</kbd> stop · <kbd>j</kbd><kbd>k</kbd> cards · <kbd>[</kbd><kbd>]</kbd> thread · <kbd>l</kbd> read</span>
 </div>
 <div class="line setup" id="setup" hidden><span id="setupText"></span>
 <button id="install"></button> <span class="manual" id="setupManual"></span> <span id="installMsg"></span></div>
@@ -949,7 +949,6 @@ bind(list);
 const hidden = new Set(JSON.parse(localStorage.getItem('hidden') || '[]'));
 const hiddenSources = new Set(JSON.parse(localStorage.getItem('hiddenSources') || '[]'));
 const sourceButtons = [...side.querySelectorAll('[data-source]')];
-const vendorMarks = { claude: 'anthropic', codex: 'openai' };
 const cycle = {};
 const EYE = '<svg viewBox="0 0 24 24" width="1.1em" height="1.1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/>';
 const EYE_OFF = EYE + '<path d="M3 3l18 18"/></svg>', EYE_ON = EYE + '</svg>';
@@ -995,7 +994,7 @@ function buildSide() {
   empty.hidden = hasVisibleReply;
   empty.textContent = sourceButtons.every(b => hiddenSources.has(b.dataset.source))
     ? 'Select a source to show replies.' : 'No replies to show.';
-  conversations.innerHTML = `<div class="head">${groups.size} conversations · click to cycle through replies</div>`;
+  conversations.innerHTML = `<div class="head">${groups.size} threads · click to cycle through replies</div>`;
   groups.forEach((g, sid) => {
     const item = document.createElement('div');
     item.className = 'ci' + (hidden.has(sid) ? ' off' : '');
@@ -1003,12 +1002,12 @@ function buildSide() {
     item.style.setProperty('--hue', g.hue);
     item.style.setProperty('--p', cycle[sid] ? Math.min(cycle[sid], g.cards.length) / g.cards.length : 0);
     const pos = cycle[sid] ? `${cycle[sid]}/${g.cards.length}` : `${g.cards.length}`;
-    item.innerHTML = `<svg class="watermark" aria-hidden="true"><use href="/source-icons.svg#${vendorMarks[g.app]}"></use></svg>`
+    item.innerHTML = `<svg class="watermark" aria-hidden="true"><use href="/source-icons.svg#${g.app}"></use></svg>`
       + `<span class="t"><span class="tt"></span><span class="p"></span></span>`
-      + `<span class="n" title="replies on the page (of ${g.total} in the conversation)">${pos}</span>`
+      + `<span class="n" title="replies on the page (of ${g.total} in the thread)">${pos}</span>`
       + '<button type="button" class="buffer-group" aria-label="Buffer shown replies" disabled>↓</button>'
-      + `<button class="eye" aria-label="${hidden.has(sid) ? 'Show conversation' : 'Hide conversation'}" aria-pressed="${hidden.has(sid)}"`
-      + ` title="Hide or show this conversation">${hidden.has(sid) ? EYE_OFF : EYE_ON}</button>`;
+      + `<button class="eye" aria-label="${hidden.has(sid) ? 'Show thread' : 'Hide thread'}" aria-pressed="${hidden.has(sid)}"`
+      + ` title="Hide or show this thread">${hidden.has(sid) ? EYE_OFF : EYE_ON}</button>`;
     item.querySelector('.tt').textContent = g.title;
     const project = item.querySelector('.p');
     const icon = g.badge.querySelector('svg').cloneNode(true);
