@@ -266,6 +266,9 @@ article :is(h2,h3,h4,p,li,tr).reading { background:oklch(30% .09 var(--hue));
 #update-btn { margin-right:.4em; }
 .settings .lang-name { white-space:nowrap; }
 .settings .is-default .lang-name { font-weight:700; color:var(--accent); }
+.settings .about { margin:.4em 0 0; padding-top:.6em; border-top:1px solid var(--edge); color:var(--muted); font-size:.92em; }
+.settings .about b { color:var(--fg); }
+.settings .about a { color:var(--accent); }
 .update-row { display:flex; flex-wrap:wrap; align-items:center; gap:.4em .8em; }
 .update-result { color:var(--muted); }
 #check-now { padding:.15em .55em; border:1px solid var(--edge); border-radius:6px; background:var(--control-hover); color:var(--fg); font:inherit; cursor:pointer; }
