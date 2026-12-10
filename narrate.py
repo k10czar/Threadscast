@@ -325,8 +325,10 @@ def codex_titles():
 def codex_turns(transcript):
     """A Codex rollout's (title, project, turns), like turns(). A turn runs from task_started to
     the next one; its text is every assistant message in it (commentary and final answer).
-    Returns None for threads Codex started by itself (reviews, sub-agents)."""
-    result, texts, when = [], [], ""
+    Returns None for threads Codex started by itself (reviews, sub-agents). Turns Codex imported
+    from another agent (Codex Desktop copies Claude Code threads, stamped with the import time) are
+    skipped: they are already listed from that agent's own transcript."""
+    result, texts, when, imported = [], [], "", False
     sid = project = first_prompt = None
 
     def flush():
@@ -354,7 +356,9 @@ def codex_turns(transcript):
             elif kind == "event_msg" and payload.get("type") == "task_started":
                 flush()
                 texts = []
-            elif kind == "response_item" and payload.get("type") == "message" and payload.get("role") == "assistant":
+                imported = str(payload.get("turn_id") or "").startswith("external-import")
+            elif (kind == "response_item" and payload.get("type") == "message" and payload.get("role") == "assistant"
+                  and not imported):
                 for block in payload.get("content") or []:
                     text = block.get("text") or ""
                     if block.get("type") == "output_text" and text.strip() and not CODEX_TOOL_RECORD.match(text.lstrip()):
