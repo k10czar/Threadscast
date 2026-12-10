@@ -1,10 +1,8 @@
 # 🎧 Threadscast <a href="https://github.com/k10czar/Threadscast/releases/latest"><img align="right" src="https://img.shields.io/github/v/release/k10czar/Threadscast?style=for-the-badge&label=%E2%AC%87%20Download&color=2ea44f" alt="Download the latest release"></a>
 
-Read and listen to the replies of your coding agents, [Claude Code](https://claude.com/claude-code) and [Codex](https://github.com/openai/codex), in a browser page, with natural voices, adjustable speed and a highlight that follows the reading.
+Read and listen to the replies of your coding agents, [Claude Code](https://claude.com/claude-code) and [Codex](https://github.com/openai/codex) *(more in the future...)*, in a browser page, with natural voices, adjustable speed and a highlight that follows the reading.
 
 Threadscast gives Claude Code and Codex a shared read-aloud page: each conversation with an agent is a thread, and it casts your many threads into one place to read and listen to, a bit like a podcast. It collects the replies of your recent threads across your projects. It was called Replies Narration before.
-
-Works with **Claude Code** and **Codex** (more in the future).
 
 <a href="docs/threadscast.webp"><img src="docs/threadscast.webp" align="right" width="460" alt="Threadscast in the Orbit theme with made-up replies: the toolbar with speed, model and voice, the sidebar with sources, usage limits and threads, and reply cards with colored words, a table and navigation buttons"></a>
 
