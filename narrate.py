@@ -824,7 +824,7 @@ def render(replies):
 <h3>⌨️ Shortcuts <button type="button" class="reset-keys">Reset</button></h3>
 <p class="note">Click a key, then press the new one. Backspace clears it; Esc cancels.</p>
 <div class="shortcuts"></div>
-<p class="about"><b>Threadscast</b> {VERSION} · by K10czar, with Claude and Codex · <a href="https://github.com/{REPO}" target="_blank" rel="noopener noreferrer">GitHub</a></p>
+<p class="about"><b>Threadscast</b> {VERSION} · by K10czar · <a href="https://github.com/{REPO}" target="_blank" rel="noopener noreferrer">GitHub</a></p>
 </div>
 <script>{SPEAKER_JS}{USAGE_JS}{SETTINGS_JS}</script>
 <script src="/audio-buffer.js"></script>
@@ -918,10 +918,11 @@ voiceGroups.forEach(group => {
   const options = [...group.children];
   if (region) group.replaceChildren(...options.filter(o => regionOf(o) === region), ...options.filter(o => regionOf(o) !== region));
 });
-// A language's flag: the region listed first (the system's, US for English), none for Arabic,
-// which no one country stands for.
-const langFlag = lang => lang === 'ar' ? ''
-  : flagOf(regionOf(voiceGroups.find(group => group.dataset.lang === lang).children[0]));
+// A language's flag is its country of origin (Portugal, England, Spain), whatever the system:
+// the voices keep their own region's flag. None for Arabic, which no one country stands for.
+const LANG_ORIGIN = { pt: 'PT', en: 'GB', es: 'ES', fr: 'FR', de: 'DE', nl: 'NL', zh: 'CN', ar: '' };
+const langFlag = lang => flagOf(lang in LANG_ORIGIN ? LANG_ORIGIN[lang]
+  : regionOf(voiceGroups.find(group => group.dataset.lang === lang).children[0]));
 let languages, defaultLang;
 function setLanguages(langs, preferred, save) {
   languages = catalogLangs.filter(lang => langs.includes(lang));
