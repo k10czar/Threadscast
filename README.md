@@ -17,7 +17,8 @@ Threadscast gives Claude Code and Codex a shared read-aloud page: it casts your 
 - ⚡ **No waiting between sentences.** While a block plays, the next ones are generated one at a time, up to 4 ahead. When the session cache reaches 500 clips or 100 MB, it discards the least recently used clips down to half the limit reached. The last played clip is kept.
 - ⬇️ **Buffer audio.** Use Buffer on a reply or the arrow in a conversation row to prepare its shown replies with the selected voice. The toolbar shows the clips being prepared, and the controls show which clips are still cached.
 - 🔄 **New replies without reloading.** Every 15 s the 🔄 button turns green with the number of new replies. A click (or R) brings them in without stopping the voice. F5 works too.
-- ⚠️ **Missing edge-tts?** The page says so and offers an *Install it now* button, which runs `pip install edge-tts` for the server's Python.
+- 🗣️ **Online or local voices.** The *Model* menu picks the engine and the *Voice* menu lists its voices. 🌐 **Microsoft Edge** (online) has the most natural voices. 💻 **Piper** and 💻 **Kokoro** run on your computer, on the CPU, and the text stays there. Piper is very fast and has three Brazilian voices, about 60 MB each. Kokoro sounds more natural, mostly in English, and needs about 115 MB for all its voices. Each model remembers its last voice.
+- ⚠️ **Something missing?** When the chosen voice's package (`edge-tts`, `piper-tts`, `kokoro-onnx`) is not installed, or its model is not downloaded, the page says so. Its button installs the package with pip for the server's Python and downloads the model once to `%LOCALAPPDATA%\Threadscast\voices`.
 
 ## ⚙️ How it works
 
@@ -28,11 +29,12 @@ Ctrl+Alt+O (VS Code task) ──► narrate.py ──► starts the local server
 browser ──GET /────► server reads ~/.claude/projects/*/*.jsonl ──► page
                                   and ~/.codex/sessions/**/*.jsonl
         ──POST /tts─► server ──edge-tts──► Microsoft speech service ──► mp3 ──► <audio>
+                            └─Piper/Kokoro (local_voices.py, on this CPU)──► wav ──┘
 ```
 
 - Claude Code writes every conversation to `~/.claude/projects/<project>/<session>.jsonl`, and Codex to `~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl` (titles from `~/.codex/session_index.jsonl`). The server reads those files when the page loads, so every project shows up with no configuration. There is no list of *open* tabs in either app, so the page shows the conversations answered most recently. Threads Codex starts by itself (reviews, sub-agents) are skipped. Chats on claude.ai or chatgpt.com live in the cloud and are not listed.
 - The server runs in Python without a framework. It runs hidden, uses about 30 MB, and quits after 2 idle hours. `python narrate.py --stop` stops it right away.
-- 🔒 **Privacy:** the page and the transcripts stay on your machine, but the text being read is sent to Microsoft's speech service (through [edge-tts](https://github.com/rany2/edge-tts)) to become audio.
+- 🔒 **Privacy:** the page and the transcripts stay on your machine. With a Microsoft Edge voice, the text being read is sent to Microsoft's speech service (through [edge-tts](https://github.com/rany2/edge-tts)) to become audio. With a Piper or Kokoro voice it is not sent anywhere.
 
 ## 🚀 Install
 
@@ -83,8 +85,8 @@ Without VS Code, run `python narrate.py` from a terminal, a desktop shortcut or 
 python install.py --uninstall
 ```
 
-This removes the task and the key binding and stops the server. `pip uninstall edge-tts` removes the voice package.
+This removes the task and the key binding and stops the server. `pip uninstall edge-tts piper-tts kokoro-onnx` removes the voice packages, and deleting `%LOCALAPPDATA%\Threadscast\voices` removes the local models.
 
 ## 🎛️ Settings
 
-At the top of `narrate.py`: `PORT`, `VOICES` (any [edge-tts voice](https://github.com/rany2/edge-tts#changing-the-voice): `edge-tts --list-voices`), `RECENT_SESSIONS` (conversations shown), `PER_SESSION` (replies per conversation), `IDLE_QUIT`. In the page's JS: `PREFETCH` (blocks generated ahead).
+At the top of `narrate.py`: `PORT`, `EDGE_VOICES` (any [edge-tts voice](https://github.com/rany2/edge-tts#changing-the-voice): `edge-tts --list-voices`), `LOCAL_VOICES` (any [Piper voice](https://huggingface.co/rhasspy/piper-voices) as `piper:<name>`, or Kokoro voice as `kokoro:<name>`), `RECENT_SESSIONS` (conversations shown), `PER_SESSION` (replies per conversation), `IDLE_QUIT`. In the page's JS: `PREFETCH` (blocks generated ahead).

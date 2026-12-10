@@ -1,12 +1,13 @@
-"""Threadscast: read and listen to Claude Code and Codex replies, with Microsoft's neural voices.
+"""Threadscast: read and listen to Claude Code and Codex replies, with online or local voices.
 
 Run it (VS Code task "Threadscast", Ctrl+Alt+O, set up by install.py) and it starts a small
 local server on 127.0.0.1:8765 (once; later runs reuse it) and opens the page in the browser.
 The page lists the replies of the recently active Claude Code and Codex sessions (all projects, read
 from ~/.claude/projects and ~/.codex/sessions), newest first, each with its conversation's title and color and
 buttons to its previous and next reply, keeping their emoji and LaTeX colors. A sidebar lists
-the conversations. Each block is spoken through edge-tts (Francisca, Antonio...), so its text
-goes to Microsoft's speech service; the next blocks are generated ahead while one plays. The
+the conversations. Each block is spoken by the engine chosen in the toolbar: Microsoft Edge
+(edge-tts, online: the text goes to Microsoft's speech service), or Piper or Kokoro, which run
+on this machine (local_voices.py). The next blocks are generated ahead while one plays. The
 audio plays in an <audio> element, so the speed changes live (0.5x to 3x) without restarting.
 The server quits after 2 idle hours, or with: python narrate.py --stop
 """
@@ -30,6 +31,7 @@ import subprocess
 import sys
 from datetime import datetime, timezone
 
+import local_voices
 from audio_cache import AudioCache
 from usage_limits import REFRESH_SECONDS, usage_snapshot
 
@@ -37,11 +39,30 @@ HOME = os.path.expanduser("~")
 PORT = 8765
 URL = f"http://127.0.0.1:{PORT}/"
 IDLE_QUIT = 2 * 3600
-VOICES = ["pt-BR-FranciscaNeural", "pt-BR-AntonioNeural", "pt-BR-ThalitaMultilingualNeural",
+EDGE_VOICES = ["pt-BR-FranciscaNeural", "pt-BR-AntonioNeural", "pt-BR-ThalitaMultilingualNeural",
           # English: the multilingual US voices also read the odd Portuguese word well.
           "en-US-AvaMultilingualNeural", "en-US-AndrewMultilingualNeural",
           "en-US-EmmaMultilingualNeural", "en-US-BrianMultilingualNeural",
           "en-GB-SoniaNeural", "en-GB-RyanNeural"]
+# Local voices: (id, locale, name). The id says the engine; see local_voices.py.
+LOCAL_VOICES = [("piper:pt_BR-faber-medium", "pt-BR", "Faber"), ("piper:pt_BR-cadu-medium", "pt-BR", "Cadu"),
+                ("piper:pt_BR-jeff-medium", "pt-BR", "Jeff"), ("piper:en_US-lessac-medium", "en-US", "Lessac"),
+                ("piper:en_US-amy-medium", "en-US", "Amy"), ("piper:en_GB-alan-medium", "en-GB", "Alan"),
+                ("kokoro:pf_dora", "pt-BR", "Dora"), ("kokoro:pm_alex", "pt-BR", "Alex"),
+                ("kokoro:pm_santa", "pt-BR", "Santa"), ("kokoro:af_heart", "en-US", "Heart"),
+                ("kokoro:af_bella", "en-US", "Bella"), ("kokoro:am_michael", "en-US", "Michael"),
+                ("kokoro:bf_emma", "en-GB", "Emma"), ("kokoro:bm_george", "en-GB", "George")]
+VOICE_INFO = {voice: ("edge", voice.rsplit("-", 1)[0],
+                      voice.rsplit("-", 1)[-1].removesuffix("Neural").removesuffix("Multilingual"))
+              for voice in EDGE_VOICES}
+VOICE_INFO.update({voice: (voice.split(":")[0], locale, name) for voice, locale, name in LOCAL_VOICES})
+VOICES = list(VOICE_INFO)
+# The engine menu: Microsoft's mark and a globe say the text goes online; the others stay here.
+MICROSOFT_MARK = ('<svg class="engine-mark" viewBox="0 0 22 22" aria-hidden="true"><rect width="10" height="10" fill="#f25022"/>'
+                  '<rect x="12" width="10" height="10" fill="#7fba00"/><rect y="12" width="10" height="10" fill="#00a4ef"/>'
+                  '<rect x="12" y="12" width="10" height="10" fill="#ffb900"/></svg>')
+ENGINES = {"edge": f"{MICROSOFT_MARK}🌐 Microsoft Edge · online",
+           "piper": "💻 Piper · local", "kokoro": "💻 Kokoro · local"}
 
 # Transcript timestamps are UTC ISO strings ending in Z, so this compares as text.
 OPENED_AT = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
@@ -358,23 +379,31 @@ def source_icon(app):
     return f'<svg class="source-icon {app}" aria-hidden="true"><use href="/source-icons.svg#{app}"></use></svg>'
 
 
-def voice_locale(voice):
-    return voice.rsplit("-", 1)[0]
+def voice_group(voice):
+    engine, locale, _ = VOICE_INFO[voice]
+    return list(ENGINES).index(engine), locale
 
 
 def voice_options():
+    """One optgroup per engine and language; the page shows only the chosen engine's groups."""
     groups = []
-    for locale, voices in groupby(sorted(VOICES, key=voice_locale), key=voice_locale):
+    for (_, locale), voices in groupby(sorted(VOICES, key=voice_group), key=voice_group):
+        voices = list(voices)
+        engine = VOICE_INFO[voices[0]][0]
         region = next((tag for tag in locale.split("-")[1:] if re.fullmatch(r"[A-Z]{2}", tag)), "")
         flag = "".join(chr(0x1F1E6 + ord(letter) - ord("A")) for letter in region)
         options = []
         for voice in voices:
-            name = voice.rsplit("-", 1)[-1].removesuffix("Neural").removesuffix("Multilingual")
+            name = VOICE_INFO[voice][2]
             selected = " selected" if voice == VOICES[0] else ""
             label = html.escape(f"{flag} {name}" if flag else name)
             options.append(f'<option value="{html.escape(voice)}"{selected}>{label}</option>')
-        groups.append(f'<optgroup label="{html.escape(locale)}">{"".join(options)}</optgroup>')
+        groups.append(f'<optgroup label="{html.escape(locale)}" data-engine="{engine}">{"".join(options)}</optgroup>')
     return "".join(groups)
+
+
+def engine_options():
+    return "".join(f'<option value="{engine}">{label}</option>' for engine, label in ENGINES.items())
 
 
 def usage_panel():
@@ -528,14 +557,15 @@ def render(replies):
 <header><div class="hwrap"><div class="line">
 <span class="grp"><label for="speed">Speed</label><input id="speed" type="range" min="0.5" max="3" step="0.05" aria-label="Speed"><span id="speedLabel"></span></span>
 <span class="grp seg"><button data-rate="1">1x</button><button data-rate="1.25">1,25x</button><button data-rate="1.5">1,5x</button><button data-rate="1.75">1,75x</button><button data-rate="2">2x</button></span>
-<span class="grp"><label for="voice">Voice</label><select id="voice" aria-label="Voice">{voices}</select></span>
+<span class="grp"><label for="engine">Model</label><select id="engine" aria-label="Voice model"><button><selectedcontent></selectedcontent></button>{engine_options()}</select>
+<label for="voice">Voice</label><select id="voice" aria-label="Voice">{voices}</select></span>
 <span class="grp"><button id="refresh" title="Bring in new replies without reloading (R)">🔄 Refresh</button><button id="wide" title="Let the text use the full width">↔ Full width</button><span id="status"></span></span>
 <span class="grp"><label for="theme">Theme</label><select id="theme"><option value="system">System</option><option value="paper">Paper</option><option value="light">Light</option><option value="orbit">Orbit</option><option value="dark">Dark</option></select></span>
 <span class="grp" id="settings-grp" hidden><button id="settings-btn" aria-expanded="false" aria-controls="settings" title="App settings">⚙ Settings</button></span>
 <span class="hints" title="Space pause · Esc stop · j/k next/previous card · [ ] previous/next reply of the conversation · l read the top card · + - speed · click a paragraph to read from there"><kbd>Space</kbd> pause · <kbd>Esc</kbd> stop · <kbd>j</kbd><kbd>k</kbd> cards · <kbd>[</kbd><kbd>]</kbd> conversation · <kbd>l</kbd> read</span>
 </div>
-<div class="line setup" id="setup" hidden>⚠ <b>edge-tts is not installed</b>: the page works, but it cannot speak.
-<button id="install">Install it now</button> <span class="manual">or run <code>{html.escape(PIP_CMD)}</code> and press F5</span> <span id="installMsg"></span></div>
+<div class="line setup" id="setup" hidden><span id="setupText"></span>
+<button id="install"></button> <span class="manual" id="setupManual"></span> <span id="installMsg"></span></div>
 <div class="line playback"><div class="now" id="now" hidden><button id="pp" title="Pause or resume (Space)" aria-label="Pause or resume">⏸</button>
 <span class="nt"></span><span class="nr"></span><span class="nb"></span></div>
 <div class="buffer-panel" id="buffer-panel" hidden>
@@ -598,15 +628,33 @@ function showNow(article, i, total) {
   nowBar.querySelector('.nb').textContent = `part ${i} of ${total}`;
 }
 nowBar.querySelector('.nt').onclick = () => nowArticle && goTo(document.querySelector('.reading') || nowArticle);
-// edge-tts missing: show the bar; the button asks the server to pip install it.
+// The chosen voice cannot speak yet (its package or its model is missing): show the bar; the
+// button asks the server to pip install the package and download the model.
 const setupBar = document.getElementById('setup'), installMsg = document.getElementById('installMsg');
-fetch('/health', { cache: 'no-store' }).then(r => r.json()).then(h => { setupBar.hidden = h.edge_tts; }).catch(() => {});
-document.getElementById('install').onclick = async e => {
+const installBtn = document.getElementById('install');
+async function checkSetup() {
+  const voice = voiceSel.value;
+  try {
+    const h = await (await fetch('/health?voice=' + encodeURIComponent(voice), { cache: 'no-store' })).json();
+    if (voice !== voiceSel.value) return;
+    setupBar.hidden = !h.need;
+    if (!h.need) return;
+    installMsg.textContent = '';
+    document.getElementById('setupText').innerHTML = h.need === 'package'
+      ? `⚠ <b>${h.package} is not installed</b>: the page works, but this voice cannot speak.`
+      : `⬇ <b>The ${voiceLabel(voice).replace(/^\S+ /, '')} voice is not on this computer yet</b> (${h.size}, downloaded once).`;
+    installBtn.textContent = h.need === 'package' ? 'Install it now' : 'Download it';
+    const manual = document.getElementById('setupManual');
+    manual.hidden = h.need !== 'package';
+    manual.innerHTML = `or run <code>python -m pip install ${h.package}</code> and press F5`;
+  } catch (_) {}
+}
+installBtn.onclick = async e => {
   e.target.disabled = true; installMsg.textContent = 'installing...';
   try {
-    const r = await (await fetch('/install', { method: 'POST' })).json();
-    installMsg.textContent = r.ok ? 'installed: ready to speak' : 'failed: ' + r.log;
-    if (r.ok) setTimeout(() => { setupBar.hidden = true; }, 2500);
+    const r = await (await fetch('/install', { method: 'POST', body: JSON.stringify({ voice: voiceSel.value }) })).json();
+    installMsg.textContent = r.ok ? 'ready to speak' : 'failed: ' + r.log;
+    if (r.ok) setTimeout(checkSetup, 2000);
   } catch (err) { installMsg.textContent = 'failed: server not answering'; }
   e.target.disabled = false;
 };
@@ -619,6 +667,24 @@ if (typeof Intl.DisplayNames === 'function') {
   const languageNames = new Intl.DisplayNames([document.documentElement.lang], { type: 'language', languageDisplay: 'standard' });
   voiceSel.querySelectorAll('optgroup').forEach(group => { group.label = languageNames.of(group.label); });
 }
+// The model menu: the voice menu keeps only the chosen engine's groups, and each engine
+// remembers its last voice.
+const engineSel = document.getElementById('engine');
+const voiceGroups = [...voiceSel.querySelectorAll('optgroup')];
+const engineOf = voice => voiceGroups.find(group => [...group.children].some(o => o.value === voice))?.dataset.engine;
+function showEngine(engine) {
+  const voice = voiceSel.value;
+  voiceSel.replaceChildren(...voiceGroups.filter(group => group.dataset.engine === engine));
+  const remembered = localStorage.getItem('voice-' + engine);
+  voiceSel.value = engineOf(voice) === engine ? voice
+    : [...voiceSel.options].some(o => o.value === remembered) ? remembered : voiceSel.options[0].value;
+}
+engineSel.value = engineOf(voiceSel.value) || 'edge';
+showEngine(engineSel.value);
+engineSel.onchange = () => {
+  showEngine(engineSel.value);
+  voiceSel.dispatchEvent(new Event('change'));
+};
 player.preservesPitch = true;
 
 // The sticky header's height as --hh, so scroll margins and the sidebar sit right below it.
@@ -650,7 +716,12 @@ function setRate(r) {
 setRate(rate);
 slider.oninput = () => setRate(parseFloat(slider.value));
 document.querySelectorAll('header button[data-rate]').forEach(b => b.onclick = () => setRate(parseFloat(b.dataset.rate)));
-voiceSel.onchange = () => localStorage.setItem('voice', voiceSel.value);
+voiceSel.onchange = () => {
+  localStorage.setItem('voice', voiceSel.value);
+  localStorage.setItem('voice-' + engineSel.value, voiceSel.value);
+  checkSetup();
+};
+checkSetup();
 
 // What gets spoken: the block's text without emoji; a table row reads its cells in order.
 function spoken(el) {
@@ -1004,11 +1075,38 @@ setInterval(() => { if (Object.keys(latestUsage).length) showUsage(); }, 15000);
 """
 
 
-PIP_CMD = "python -m pip install edge-tts"
-
-
 def edge_tts_ready():
     return importlib.util.find_spec("edge_tts") is not None
+
+
+def voice_setup(voice):
+    """What the voice still needs before it speaks ('package', 'model' or None), for the setup bar."""
+    engine = VOICE_INFO[voice][0]
+    if engine == "edge":
+        return {"need": None if edge_tts_ready() else "package", "package": "edge-tts"}
+    return {"need": local_voices.status(voice), "package": local_voices.ENGINES[engine]["package"],
+            "size": local_voices.ENGINES[engine]["size"]}
+
+
+def install_voice(voice):
+    """pip install the voice's engine if needed, then download a local voice's model."""
+    setup = voice_setup(voice)
+    if setup["need"] == "package":
+        proc = subprocess.run([sys.executable, "-m", "pip", "install", "--upgrade", setup["package"]],
+                              capture_output=True, text=True, creationflags=0x08000000 if os.name == "nt" else 0)
+        importlib.invalidate_caches()
+        if proc.returncode != 0:
+            return (proc.stderr or proc.stdout)[-400:]
+    if VOICE_INFO[voice][0] != "edge" and local_voices.package_ready(VOICE_INFO[voice][0]):
+        local_voices.download(voice)
+    return voice_setup(voice)["need"] and "still not ready"
+
+
+def synthesize(voice, text):
+    engine, locale, _ = VOICE_INFO[voice]
+    if engine == "edge":
+        return asyncio.run(_speak(text, voice))
+    return local_voices.speak(voice, locale, text)
 
 
 async def _speak(text, voice):
@@ -1070,8 +1168,10 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, "text/plain", b"bye")
             threading.Thread(target=lambda: (time.sleep(0.2), os._exit(0)), daemon=True).start()
             return
-        if self.path == "/health":
-            return self._send(200, "application/json", json.dumps({"edge_tts": edge_tts_ready()}).encode())
+        if self.path.startswith("/health"):
+            voice = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("voice", [""])[0]
+            setup = voice_setup(voice if voice in VOICE_INFO else VOICES[0])
+            return self._send(200, "application/json", json.dumps(setup).encode())
         if self.path == "/ping":
             return self._send(200, "text/plain", b"narrate")
         if self.path == "/new-replies":
@@ -1102,23 +1202,23 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_error(403)
         last_hit = time.time()
         if self.path == "/install":
-            proc = subprocess.run([sys.executable, "-m", "pip", "install", "--upgrade", "edge-tts"],
-                                  capture_output=True, text=True, creationflags=0x08000000 if os.name == "nt" else 0)
-            importlib.invalidate_caches()
-            ok = proc.returncode == 0 and edge_tts_ready()
-            log = "" if ok else (proc.stderr or proc.stdout)[-400:]
-            return self._send(200, "application/json", json.dumps({"ok": ok, "log": log}).encode())
+            try:
+                voice = self.read_json().get("voice")
+                error = install_voice(voice if voice in VOICE_INFO else VOICES[0])
+            except Exception as e:
+                error = str(e)[-400:]
+            return self._send(200, "application/json", json.dumps({"ok": not error, "log": error or ""}).encode())
         try:
             req = self.read_json()
             voice = req["voice"] if req.get("voice") in VOICES else VOICES[0]
             text = req["text"][:3000]
             key = hashlib.sha1((voice + "|" + text).encode("utf-8")).hexdigest()
             prefetch = req.get("prefetch") is True
-            audio = AUDIO_CACHE.get_or_create(key, lambda: asyncio.run(_speak(text, voice)), prefetch=prefetch)
+            audio = AUDIO_CACHE.get_or_create(key, lambda: synthesize(voice, text), prefetch=prefetch)
             if prefetch:
                 self._send(200, "text/plain", b"")
             else:
-                self._send(200, "audio/mpeg", audio)
+                self._send(200, "audio/mpeg" if VOICE_INFO[voice][0] == "edge" else "audio/wav", audio)
         except Exception as e:
             self._send(502, "text/plain", str(e).encode("utf-8"))
 
