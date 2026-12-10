@@ -482,6 +482,12 @@ def voice_options():
     return "".join(groups)
 
 
+def privacy_html():
+    """PRIVACY.md, the notice the Settings' Privacy button shows (the README links the same file)."""
+    with open(os.path.join(os.path.dirname(__file__), "PRIVACY.md"), encoding="utf-8") as f:
+        return to_html(f.read())
+
+
 def engine_options():
     """Each option: the engine's name, its tag (hidden in the closed menu when the toolbar is
     short of room) and its description (shown only in the open menu)."""
@@ -624,6 +630,11 @@ SETTINGS_JS = r"""
   document.addEventListener('click', e => { if (!note.hidden && !note.contains(e.target)) showNote(false); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') showNote(false); });
   checkUpdate();
+
+  // Privacy: the notice in a window over the page; Close, Esc or a click outside it closes it.
+  const privacy = document.getElementById('privacy');
+  document.getElementById('privacy-btn').onclick = e => { e.stopPropagation(); toggle(false); privacy.showModal(); privacy.querySelector('.privacy-text').scrollTop = 0; };
+  privacy.addEventListener('click', e => { if (e.target === privacy) privacy.close(); });
 
   // Voice languages: the menus list only the checked ones; at least one stays checked.
   const list = panel.querySelector('.languages'), defaultSel = document.getElementById('language-default');
@@ -804,6 +815,8 @@ def render(replies):
 <div id="empty" role="status"{' hidden' if items else ''}>No replies to show.</div>
 </main></div>
 <audio id="player"></audio>
+<dialog class="privacy" id="privacy" aria-label="Privacy"><div class="privacy-text">{privacy_html()}</div>
+<form method="dialog"><button>Close</button></form></dialog>
 <div class="settings update-note" id="update-note" hidden role="dialog" aria-label="Update">
 <p class="update-text"></p>
 <a class="update-link" target="_blank" rel="noopener noreferrer">Open the release page</a>
@@ -830,7 +843,8 @@ def render(replies):
 <h3>⌨️ Shortcuts <button type="button" class="reset-keys">Reset</button></h3>
 <p class="note">Click a key, then press the new one. Backspace clears it; Esc cancels.</p>
 <div class="shortcuts"></div>
-<p class="about"><b>Threadscast</b> {VERSION} · by K10czar · <a href="https://github.com/{REPO}" target="_blank" rel="noopener noreferrer">GitHub</a></p>
+<div class="about"><span><b>Threadscast</b> {VERSION} · by K10czar · <a href="https://github.com/{REPO}" target="_blank" rel="noopener noreferrer">GitHub</a></span>
+<button type="button" id="privacy-btn">🔒 Privacy</button></div>
 </div>
 <script>{SPEAKER_JS}{USAGE_JS}{SETTINGS_JS}</script>
 <script src="/audio-buffer.js"></script>

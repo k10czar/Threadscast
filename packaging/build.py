@@ -44,7 +44,7 @@ def main():
         sys.executable, "-m", "PyInstaller", "--noconfirm", "--windowed", "--onedir",
         "--name", "Threadscast", "--icon", "packaging/app.ico",
         "--add-data", "packaging/app.ico:packaging", "--add-data", "assets:assets",
-        "--add-data", "source-icons.svg:.", "--collect-all", "webview",
+        "--add-data", "source-icons.svg:.", "--add-data", "PRIVACY.md:.", "--collect-all", "webview",
         "--collect-all", "pythonnet", "--collect-all", "clr_loader",
         # The local voices: their models, espeak-ng phoneme data and ONNX Runtime DLLs.
         *[arg for package in LOCAL_VOICE_PACKAGES for arg in ("--collect-all", package)], "desktop.py",
