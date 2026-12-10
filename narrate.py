@@ -35,6 +35,8 @@ import local_voices
 from audio_cache import AudioCache
 from usage_limits import REFRESH_SECONDS, usage_snapshot
 
+VERSION = "1.3.0"  # the app's version; packaging/build.py reads it from here
+REPO = "k10czar/Threadscast"
 HOME = os.path.expanduser("~")
 PORT = 8765
 URL = f"http://127.0.0.1:{PORT}/"
@@ -99,6 +101,37 @@ ENGINES = {
              "Sends the text being read to Microsoft's online speech service. Nothing to download or run "
              "here. The most natural voices, but it needs the internet and can lag while it generates."),
 }
+
+# Update check, when the page asks (an option in Settings): only the newest release's tag is
+# read from GitHub, at most every 6 hours. Nothing is downloaded or run: the page links to the
+# release page on github.com, built from the fixed repo and the checked tag.
+_release = {"at": 0.0, "tag": None}
+_release_lock = threading.Lock()
+
+
+def version_tuple(version):
+    return tuple(int(part) for part in version.lstrip("v").split("."))
+
+
+def update_info():
+    with _release_lock:
+        if time.time() >= _release["at"]:
+            try:
+                request = urllib.request.Request(f"https://api.github.com/repos/{REPO}/releases/latest",
+                                                 headers={"Accept": "application/vnd.github+json",
+                                                          "User-Agent": "Threadscast"})
+                with urllib.request.urlopen(request, timeout=10) as response:
+                    tag = json.load(response).get("tag_name") or ""
+                _release["tag"] = tag if re.fullmatch(r"v?\d+(\.\d+){1,3}", tag) else None
+                _release["at"] = time.time() + 6 * 3600
+            except (OSError, ValueError, AttributeError):
+                _release["at"] = time.time() + 30 * 60  # offline or rate limited: try again later
+        tag = _release["tag"]
+    newer = bool(tag) and version_tuple(tag) > version_tuple(VERSION)
+    return {"current": VERSION, "latest": tag.lstrip("v") if tag else None, "newer": newer,
+            "installed": bool(getattr(sys, "frozen", False)),
+            "url": f"https://github.com/{REPO}/releases/tag/{urllib.parse.quote(tag)}" if newer else None}
+
 
 # Transcript timestamps are UTC ISO strings ending in Z, so this compares as text.
 OPENED_AT = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
@@ -544,6 +577,35 @@ SETTINGS_JS = r"""
   };
   showKeys();
 
+  // Update check: on by default; a newer release shows ⚠️ beside Settings, and a click on it
+  // explains and links to the release page (opened in the browser, also from the app).
+  const updateBox = document.getElementById('check-updates'), updateBtn = document.getElementById('update-btn');
+  const note = document.getElementById('update-note');
+  let updateTimer = 0;
+  const showNote = open => { note.hidden = !open; updateBtn.setAttribute('aria-expanded', open); updateBtn.classList.toggle('on', open); };
+  async function checkUpdate() {
+    clearTimeout(updateTimer);
+    if (!updateBox.checked) { updateBtn.hidden = true; showNote(false); return; }
+    try {
+      const info = await (await fetch('/update', { cache: 'no-store' })).json();
+      updateBtn.hidden = !info.newer;
+      if (info.newer) {
+        updateBtn.title = `Your version (${info.current}) is out of date: version ${info.latest} is available. Click for how to update.`;
+        note.querySelector('.update-text').textContent = `Threadscast ${info.latest} is out; you have ${info.current}. `
+          + (info.installed ? 'Download its installer from the release page and run it: it updates this install and keeps your settings.'
+                            : 'Run git pull in the Threadscast folder, or see what changed on the release page.');
+        note.querySelector('.update-link').href = info.url;
+      }
+    } catch (e) {}
+    updateTimer = setTimeout(checkUpdate, 6 * 3600 * 1000);
+  }
+  updateBox.checked = localStorage.getItem('check-updates') !== '0';
+  updateBox.onchange = () => { localStorage.setItem('check-updates', updateBox.checked ? '1' : '0'); checkUpdate(); };
+  updateBtn.onclick = e => { e.stopPropagation(); toggle(false); showNote(note.hidden); };
+  document.addEventListener('click', e => { if (!note.hidden && !note.contains(e.target)) showNote(false); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') showNote(false); });
+  checkUpdate();
+
   // Voice languages: the menus list only the checked ones; at least one stays checked.
   const list = panel.querySelector('.languages'), defaultSel = document.getElementById('language-default');
   const voiceCount = lang => voiceGroups.filter(g => g.dataset.lang === lang).reduce((n, g) => n + g.children.length, 0);
@@ -697,7 +759,7 @@ def render(replies):
 <label for="voice">Voice</label><select id="voice" aria-label="Voice">{voices}</select></span>
 <span class="grp"><button id="refresh" title="Bring in new replies without reloading (R)">🔄 Refresh</button><button id="wide" title="Let the text use the full width">↔ Full width</button><span id="status"></span></span>
 <span class="grp"><label for="theme">Theme</label><select id="theme"><option value="system">System</option><option value="paper">Paper</option><option value="light">Light</option><option value="orbit">Orbit</option><option value="dark">Dark</option></select></span>
-<span class="grp" id="settings-grp"><button id="settings-btn" aria-expanded="false" aria-controls="settings" title="Settings">⚙ Settings</button></span>
+<span class="grp" id="settings-grp"><button id="update-btn" hidden aria-expanded="false" aria-controls="update-note">⚠️</button><button id="settings-btn" aria-expanded="false" aria-controls="settings" title="Settings">⚙ Settings</button></span>
 <span class="hints" id="hints"></span>
 </div>
 <div class="line setup" id="setup" hidden><span id="setupText"></span>
@@ -719,6 +781,10 @@ def render(replies):
 <div id="empty" role="status"{' hidden' if items else ''}>No replies to show.</div>
 </main></div>
 <audio id="player"></audio>
+<div class="settings update-note" id="update-note" hidden role="dialog" aria-label="Update">
+<p class="update-text"></p>
+<a class="update-link" target="_blank" rel="noopener noreferrer">Open the release page</a>
+</div>
 <div class="settings" id="settings" hidden role="dialog" aria-label="Settings">
 <h3>Voice languages</h3>
 <p class="note">The Voice menu lists these languages. Local voices download on first use.</p>
@@ -728,6 +794,8 @@ def render(replies):
 <p class="note">The speed buttons in the toolbar. Give one a key to jump to it.</p>
 <div class="presets-edit"></div>
 <button type="button" class="add-preset">+ Add speed</button>
+<h3>Updates</h3>
+<label><input type="checkbox" id="check-updates"> Check GitHub for a newer version (every 6 hours; nothing is downloaded)</label>
 <h3>Shortcuts <button type="button" class="reset-keys">Reset</button></h3>
 <p class="note">Click a key, then press the new one. Backspace clears it; Esc cancels.</p>
 <div class="shortcuts"></div>
@@ -1430,6 +1498,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, "application/json", json.dumps(new_since_open()).encode())
         if self.path == "/usage":
             return self._send(200, "application/json", json.dumps(usage_snapshot()).encode())
+        if self.path == "/update":
+            return self._send(200, "application/json", json.dumps(update_info()).encode())
         if self.path == "/audio-cache":
             return self._send(200, "application/json", json.dumps(AUDIO_CACHE.snapshot()).encode())
         if self.path in STATIC_FILES:
