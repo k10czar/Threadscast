@@ -2,24 +2,24 @@
 
 Read and listen to the replies of your coding agents, [Claude Code](https://claude.com/claude-code) and [Codex](https://github.com/openai/codex), in a browser page, with natural voices, adjustable speed and a highlight that follows the reading.
 
-Threadscast gives Claude Code and Codex a shared read-aloud page: it casts your many agent threads into one place to read and listen. It collects replies from recent conversations across your projects. It was called Replies Narration before.
+Threadscast gives Claude Code and Codex a shared read-aloud page: each conversation with an agent is a thread, and it casts your many threads into one place to read and listen to, a bit like a podcast. It collects the replies of your recent threads across your projects. It was called Replies Narration before.
 
 Works with **Claude Code** and **Codex** (more in the future).
 
-<a href="docs/threadscast.webp"><img src="docs/threadscast.webp" align="right" width="460" alt="Threadscast in the Orbit theme with made-up replies: the toolbar with speed, model and voice, the sidebar with sources, usage limits and conversations, and reply cards with colored words, a table and navigation buttons"></a>
+<a href="docs/threadscast.webp"><img src="docs/threadscast.webp" align="right" width="460" alt="Threadscast in the Orbit theme with made-up replies: the toolbar with speed, model and voice, the sidebar with sources, usage limits and threads, and reply cards with colored words, a table and navigation buttons"></a>
 
 ## ✨ What it does
 
-- 💬 **All your conversations in one page.** The 15 most recently answered conversations, with their latest 10 replies each, newest first, as cards in each conversation's own color, with its title (the same as the panel's tab), project, and *reply N of M*. Each conversation and reply shows its source icon.
+- 💬 **All your threads in one page.** The 15 most recently answered threads, with their latest 10 replies each, newest first, as cards in each thread's own color, with its title (the same as the panel's tab), project, and *reply N of M*. Each thread and reply shows its source icon.
 - 🔎 **Sources.** Use the Claude and Codex buttons at the top of the sidebar to show or hide their replies. Both are on by default, and the browser remembers your choices.
 - 📊 **Usage remaining.** Compare the short and weekly account limits for Claude and Codex, with reset times in your local time zone. The app reads limits through the signed-in CLIs every two minutes while the page is open.
-- 🧭 **Navigation.** *▼ previous / ▲ next* buttons jump within a conversation. A sidebar lists the conversations: a click cycles through one conversation's replies, and the eye hides it.
+- 🧭 **Navigation.** *▼ previous / ▲ next* buttons jump within a thread. A sidebar lists the threads: a click cycles through one thread's replies, and the eye hides it.
 - 🎨 **Same look as the panel.** Emoji, colored words (the `$\color{...}{...}$` LaTeX the panel renders), bold, code and tables are kept. The voice skips the emoji.
 - 🌍 **Themes.** System follows your device appearance, using the warm Paper theme for light mode and Orbit for dark mode. Choose Paper, Light, Orbit, or Dark in the toolbar to save a manual preference. Orbit shifts a softened view of Earth and changes the color of the sky as you scroll.
-- 🔊 **Narration.** 🔊 reads a reply from the top, and a click on any paragraph starts reading there. The block being read is highlighted, and a bar under the toolbar shows a play/pause button, the conversation, *reply N of M* and *part N of M*. Space pauses and Esc stops.
+- 🔊 **Narration.** 🔊 reads a reply from the top, and a click on any paragraph starts reading there. The block being read is highlighted, and a bar under the toolbar shows a play/pause button, the thread, *reply N of M* and *part N of M*. Space pauses and Esc stops.
 - ⏩ **Speed from 0.5× to 3×,** with a slider and presets. The speed changes live, without restarting the sentence.
 - ⚡ **No waiting between sentences.** While a block plays, the next ones are generated one at a time, up to 4 ahead. When the session cache reaches 500 clips or 100 MB, it discards the least recently used clips down to half the limit reached. The last played clip is kept.
-- ⬇️ **Buffer audio.** Use Buffer on a reply or the arrow in a conversation row to prepare its shown replies with the selected voice. The toolbar shows the clips being prepared, and the controls show which clips are still cached.
+- ⬇️ **Buffer audio.** Use Buffer on a reply or the arrow in a thread row to prepare its shown replies with the selected voice. The toolbar shows the clips being prepared, and the controls show which clips are still cached.
 - 🔄 **New replies without reloading.** Every 15 s the 🔄 button turns green with the number of new replies. A click (or R) brings them in without stopping the voice. F5 works too.
 - 🗣️ **Local or online voices.** The *Model* menu picks the engine, with a description of each in the open menu, and the *Voice* menu lists its voices. 💻 **Piper** (the default) and 💻 **Kokoro** run on your computer, on the CPU, and the text stays there. Piper is light and very fast: about 60 MB per voice to download and 200 MB of memory. Kokoro sounds more natural, mostly in English: about 120 MB once for all its voices and 350 MB of memory. 🌐 **Microsoft Edge** (online) has the most natural voices, but sends the text to Microsoft and can lag. Each model remembers its last voice. A voice whose model is missing stops the reading and shows the download bar.
 - 🌐 **Voice languages.** ⚙ Settings picks which languages the *Voice* menu lists and which one is the default; the menus group voices by language, each flagged with its region. A new install lists the system language and English, with the system language as default, and the system's region first (Brazil before Portugal on a Brazilian system). A model with no voice in the chosen languages is greyed out. Nothing is installed by choosing a language: a local voice downloads on its first use. The voices cover Arabic, Chinese, Dutch, English, French, German, Hindi, Italian, Japanese, Korean, Polish, Portuguese, Russian, Spanish, Turkish and Ukrainian, though not every model speaks every language.
@@ -39,7 +39,7 @@ browser ──GET /────► server reads ~/.claude/projects/*/*.jsonl ─
                             └─Piper/Kokoro (local_voices.py, on this CPU)──► wav ──┘
 ```
 
-- Claude Code writes every conversation to `~/.claude/projects/<project>/<session>.jsonl`, and Codex to `~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl` (titles from `~/.codex/session_index.jsonl`). The server reads those files when the page loads, so every project shows up with no configuration. There is no list of *open* tabs in either app, so the page shows the conversations answered most recently. Threads Codex starts by itself (reviews, sub-agents) are skipped. Chats on claude.ai or chatgpt.com live in the cloud and are not listed.
+- Claude Code writes every conversation to `~/.claude/projects/<project>/<session>.jsonl`, and Codex to `~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl` (titles from `~/.codex/session_index.jsonl`). The server reads those files when the page loads, so every project shows up with no configuration. There is no list of *open* tabs in either app, so the page shows the threads answered most recently. Threads Codex starts by itself (reviews, sub-agents) are skipped. Chats on claude.ai or chatgpt.com live in the cloud and are not listed.
 - The server runs in Python without a framework. It runs hidden, uses about 30 MB, and quits after 2 idle hours. `python narrate.py --stop` stops it right away.
 - 🔒 **Privacy:** the page and the transcripts stay on your machine. With a Microsoft Edge voice, the text being read is sent to Microsoft's speech service (through [edge-tts](https://github.com/rany2/edge-tts)) to become audio. With a Piper or Kokoro voice it is not sent anywhere.
 
@@ -79,12 +79,12 @@ Without VS Code, run `python narrate.py` from a terminal, a desktop shortcut or 
 | click a paragraph | read from there |
 | Space / Esc | pause / stop |
 | j / k | next / previous card |
-| [ / ] | previous / next reply of the conversation |
+| [ / ] | previous / next reply of the thread |
 | l | read the card at the top |
 | + / - | speed |
 | R or 🔄 | bring in new replies |
-| sidebar click | cycle through a conversation's replies |
-| 👁 | hide or show a conversation |
+| sidebar click | cycle through a thread's replies |
+| 👁 | hide or show a thread |
 
 ## 🗑️ Uninstall
 
@@ -96,4 +96,8 @@ This removes the task and the key binding and stops the server. `pip uninstall e
 
 ## 🎛️ Settings
 
-At the top of `narrate.py`: `PORT`, `EDGE_VOICES` (any [edge-tts voice](https://github.com/rany2/edge-tts#changing-the-voice): `edge-tts --list-voices`), `LOCAL_VOICES` (any [Piper voice](https://huggingface.co/rhasspy/piper-voices) as `piper:<name>`, or Kokoro voice as `kokoro:<name>`), `RECENT_SESSIONS` (conversations shown), `PER_SESSION` (replies per conversation), `IDLE_QUIT`. A voice added to `EDGE_VOICES` or `LOCAL_VOICES` shows up under its language in ⚙ Settings; Kokoro also needs its language in `KOKORO_LANG` (`local_voices.py`). In the page's JS: `PREFETCH` (blocks generated ahead).
+At the top of `narrate.py`: `PORT`, `EDGE_VOICES` (any [edge-tts voice](https://github.com/rany2/edge-tts#changing-the-voice): `edge-tts --list-voices`), `LOCAL_VOICES` (any [Piper voice](https://huggingface.co/rhasspy/piper-voices) as `piper:<name>`, or Kokoro voice as `kokoro:<name>`), `RECENT_SESSIONS` (threads shown), `PER_SESSION` (replies per thread), `IDLE_QUIT`. A voice added to `EDGE_VOICES` or `LOCAL_VOICES` shows up under its language in ⚙ Settings; Kokoro also needs its language in `KOKORO_LANG` (`local_voices.py`). In the page's JS: `PREFETCH` (blocks generated ahead).
+
+## 📄 License
+
+[MIT](LICENSE). The Claude and Codex marks are their owners' trademarks, drawn from [Lobe Icons](https://github.com/lobehub/lobe-icons) (MIT); the fonts are under the SIL Open Font License, and the flag font under its own license, all in `assets/`.
