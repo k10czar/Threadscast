@@ -2,6 +2,7 @@
 
 import argparse
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -35,7 +36,8 @@ def webview_bootstrapper():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--inno", type=Path, required=True, help="Path to the Inno Setup ISCC.exe compiler")
-    parser.add_argument("--version", default="1.3.0")
+    version = re.search(r'^VERSION = "([^"]+)"', (ROOT / "narrate.py").read_text(encoding="utf-8"), re.M).group(1)
+    parser.add_argument("--version", default=version, help="Defaults to VERSION in narrate.py")
     args = parser.parse_args()
     compiler = args.inno.resolve(strict=True)
     subprocess.run([
