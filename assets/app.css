@@ -255,6 +255,22 @@ article :is(h2,h3,h4,p,li,tr).reading { background:oklch(30% .09 var(--hue));
 .settings .count { margin-left:auto; color:var(--muted); font-size:.85em; font-variant-numeric:tabular-nums; }
 .settings select { background:var(--control); color:var(--fg); border:1px solid var(--edge); border-radius:6px; padding:.2em .4em; font:inherit; }
 #desktop-settings { display:grid; gap:.55em; }
+.settings { width:min(44em, calc(100vw - 2em)); box-sizing:border-box; max-height:calc(100vh - var(--hh, 4em) - 1.5em); overflow:auto; }
+.settings h3 button, .settings .add-preset, .settings .key, .settings .remove {
+  padding:.15em .55em; border:1px solid var(--edge); border-radius:6px; background:var(--control-hover);
+  color:var(--fg); font:inherit; cursor:pointer; }
+.settings h3 button { margin-left:.6em; font-size:.85em; font-weight:400; }
+.settings .add-preset { justify-self:start; }
+.settings button:disabled { opacity:.45; cursor:default; }
+.settings .key { min-width:5.5em; }
+.settings .key.on { border-color:var(--accent); color:var(--accent); }
+.settings .key .none { color:var(--muted); }
+.settings .key kbd { font:inherit; }
+.settings .presets-edit { display:flex; flex-wrap:wrap; gap:.4em 1.2em; }
+.settings .preset { display:flex; align-items:center; gap:.35em; }
+.settings .preset input { width:4.2em; background:var(--control); color:var(--fg); border:1px solid var(--edge);
+  border-radius:6px; padding:.15em .3em; font:inherit; }
+.settings .shortcuts { display:grid; grid-template-columns:repeat(2, auto auto); gap:.35em 1em; align-items:center; justify-content:start; }
 .opacity-value { min-width:3em; text-align:right; font-variant-numeric:tabular-nums; }
 .widget-toolbar { display:flex; align-items:center; gap:6px; margin-bottom:8px; line-height:1.3; }
 .widget-toolbar .pywebview-drag-region { flex:1; padding:4px 0; color:var(--muted); font-size:.85em; cursor:move; }
