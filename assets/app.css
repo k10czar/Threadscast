@@ -84,9 +84,9 @@ header button.on { background:#4a416e; border-color:#8272b9; color:#f7f4ff; }
 #voice, .settings .languages, #language-default { font-family:"Voice Flags", "DM Sans", "Segoe UI", sans-serif; }
 #engine .engine-mark { display:none; }
 #engine .engine-desc { display:none; }
-/* Short of room, the toolbar drops words (fitToolbar): c1 the Refresh, Settings and theme words, c2 the model's tag,
+/* Short of room, the toolbar drops words (fitToolbar): c1 the Refresh and Settings words, c2 the model's tag,
    c3 the labels, c4 the speed slider (the presets stay). */
-header.c1 .btn-text, header.c1 #theme selectedcontent .theme-name, header.c2 #engine selectedcontent .engine-tag, header.c3 .line:first-child > .grp > label, header.c4 #speed { display:none; }
+header.c1 .btn-text, header.c2 #engine selectedcontent .engine-tag, header.c3 .line:first-child > .grp > label, header.c4 #speed { display:none; }
 @supports (appearance: base-select) {
   #voice, #voice::picker(select), #engine, #engine::picker(select), #theme, #theme::picker(select) { appearance:base-select; }
   #voice::picker(select), #engine::picker(select), #theme::picker(select) { background:#252d3d; color:var(--fg); border:1px solid var(--edge); border-radius:7px; }
@@ -265,7 +265,7 @@ article :is(h2,h3,h4,p,li,tr).reading { background:oklch(30% .09 var(--hue));
 .settings .languages { display:grid; grid-template-columns:repeat(3, minmax(9em, 1fr)); gap:.35em 1.2em;
   max-height:40vh; overflow:auto; }
 .settings .count { margin-left:auto; color:var(--muted); font-size:.85em; font-variant-numeric:tabular-nums; }
-.settings select { background:var(--control); color:var(--fg); border:1px solid var(--edge); border-radius:6px; padding:.2em .4em; font:inherit; }
+.settings select, .settings #theme { background:var(--control); color:var(--fg); border:1px solid var(--edge); border-radius:6px; padding:.2em .4em; font:inherit; }
 #desktop-settings { display:grid; gap:.55em; }
 .settings { width:min(44em, calc(100vw - 2em)); box-sizing:border-box; max-height:calc(100vh - var(--hh, 4em) - 1.5em); overflow:auto; }
 .settings h3 button, .settings .add-preset, .settings .key, .settings .remove {
