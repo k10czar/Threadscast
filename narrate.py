@@ -778,7 +778,6 @@ def render(replies):
 <span class="grp"><button id="refresh" title="Bring in new replies without reloading (R)">🔄 Refresh</button><button id="wide" title="Let the text use the full width">↔ Full width</button><span id="status"></span></span>
 <span class="grp"><label for="theme">Theme</label><select id="theme"><option value="system">System</option><option value="paper">Paper</option><option value="light">Light</option><option value="orbit">Orbit</option><option value="dark">Dark</option></select></span>
 <span class="grp" id="settings-grp"><button id="update-btn" hidden aria-expanded="false" aria-controls="update-note">⚠️</button><button id="settings-btn" aria-expanded="false" aria-controls="settings" title="Settings">⚙ Settings</button></span>
-<span class="hints" id="hints"></span>
 </div>
 <div class="line setup" id="setup" hidden><span id="setupText"></span>
 <button id="install"></button> <span class="manual" id="setupManual"></span> <span id="installMsg"></span></div>
@@ -787,7 +786,7 @@ def render(replies):
 <div class="buffer-panel" id="buffer-panel" hidden>
 <span role="status"><span class="buffer-summary"></span><span class="buffer-current"></span></span>
 <button type="button" id="cancel-buffer" hidden>Cancel buffer</button>
-</div></div>
+</div><span class="hints" id="hints"></span></div>
 </div></header>
 <div class="layout"><aside id="side">
 <div class="sources" role="group" aria-label="Reply sources">{sources}</div>
@@ -973,6 +972,19 @@ player.preservesPitch = true;
 const head = document.querySelector('header');
 const fitHeader = () => document.documentElement.style.setProperty('--hh', head.offsetHeight + 'px');
 fitHeader(); addEventListener('resize', fitHeader); new ResizeObserver(fitHeader).observe(head);
+// The key hints share the playback line and give way first: hidden while the playing thread
+// or the buffer status would be cut short, or the line would overflow.
+const playbackLine = document.querySelector('.playback');
+function fitHints() {
+  const hints = document.getElementById('hints');
+  hints.hidden = false;
+  const cut = [...playbackLine.querySelectorAll('.nt, .buffer-panel [role="status"]')]
+    .some(el => el.offsetParent && el.scrollWidth > el.clientWidth + 1);
+  hints.hidden = cut || playbackLine.scrollWidth > playbackLine.clientWidth + 1;
+}
+new ResizeObserver(fitHints).observe(playbackLine);
+['now', 'buffer-panel'].forEach(id => new MutationObserver(fitHints)
+  .observe(document.getElementById(id), { attributes: true, childList: true, characterData: true, subtree: true }));
 
 function setWide(on) {
   document.body.classList.toggle('wide', on); wideBtn.classList.toggle('on', on);
