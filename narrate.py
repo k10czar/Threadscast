@@ -1091,6 +1091,8 @@ def voice_setup(voice):
 def install_voice(voice):
     """pip install the voice's engine if needed, then download a local voice's model."""
     setup = voice_setup(voice)
+    if setup["need"] == "package" and getattr(sys, "frozen", False):
+        return f"this build does not include {setup['package']}"  # pip cannot add to a frozen app
     if setup["need"] == "package":
         proc = subprocess.run([sys.executable, "-m", "pip", "install", "--upgrade", setup["package"]],
                               capture_output=True, text=True, creationflags=0x08000000 if os.name == "nt" else 0)
