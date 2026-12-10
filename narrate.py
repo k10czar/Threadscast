@@ -824,6 +824,7 @@ def render(replies):
 <h3>⌨️ Shortcuts <button type="button" class="reset-keys">Reset</button></h3>
 <p class="note">Click a key, then press the new one. Backspace clears it; Esc cancels.</p>
 <div class="shortcuts"></div>
+<p class="about"><b>Threadscast</b> {VERSION} · by K10czar, with Claude and Codex · <a href="https://github.com/{REPO}" target="_blank" rel="noopener noreferrer">GitHub</a></p>
 </div>
 <script>{SPEAKER_JS}{USAGE_JS}{SETTINGS_JS}</script>
 <script src="/audio-buffer.js"></script>
