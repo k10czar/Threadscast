@@ -107,7 +107,7 @@ class DesktopHandler(Handler):
         self.end_headers()
 
     def do_POST(self):
-        if (self.path not in ("/tts", "/settings", "/install") or self.headers.get("Origin") != ORIGIN
+        if (self.path not in ("/tts", "/settings", "/install", "/preload") or self.headers.get("Origin") != ORIGIN
                 or self.headers.get("Host") != f"{HOST}:{PORT}" or not self.authenticated()):
             return self.send_error(404)
         if self.path == "/settings":

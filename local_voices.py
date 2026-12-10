@@ -8,6 +8,7 @@ import importlib.util
 import io
 import os
 import threading
+import time
 import urllib.request
 import wave
 from pathlib import Path
@@ -26,7 +27,11 @@ ENGINES = {
 }
 
 _locks = {engine: threading.Lock() for engine in ENGINES}
-_loaded = {}
+_loaded = {}      # (engine, name) -> the loaded model; Kokoro has one model for all its voices
+_last_used = {}   # (engine, name) -> time.time() of its last synthesis or preload
+_loading = set()  # keys being loaded in the background
+IDLE_UNLOAD = 10 * 60  # a model unused this long is dropped to free its memory
+_reaper = None
 
 
 def split(voice_id):
@@ -83,8 +88,52 @@ def download(voice_id):
                     _fetch(KOKORO_RELEASE + filename, VOICE_DIR / filename)
 
 
+def _key(engine, name):
+    return engine, name if engine == "piper" else ""
+
+
+def state(voice_id):
+    """'ready' (in memory: speaks at once), 'loading', or 'cold' (the next play loads it)."""
+    key = _key(*split(voice_id))
+    return "loading" if key in _loading else "ready" if key in _loaded else "cold"
+
+
+def preload(voice_id, locale):
+    """Load and warm a voice's model in the background, so its first play is as fast as the next."""
+    engine, name = split(voice_id)
+    key = _key(engine, name)
+    if status(voice_id) or key in _loaded or key in _loading:
+        return
+    _loading.add(key)
+
+    def run():
+        try:
+            speak(voice_id, locale, "Ok.")  # the first synthesis also warms ONNX Runtime up
+        except Exception:
+            pass
+        finally:
+            _loading.discard(key)
+    threading.Thread(target=run, daemon=True).start()
+
+
+def _reap():
+    """Every minute, drop the models idle for IDLE_UNLOAD."""
+    while True:
+        time.sleep(60)
+        for key in [k for k, used in list(_last_used.items()) if time.time() - used > IDLE_UNLOAD]:
+            with _locks[key[0]]:
+                if time.time() - _last_used.get(key, 0) > IDLE_UNLOAD:
+                    _loaded.pop(key, None)
+                    _last_used.pop(key, None)
+
+
 def _load(engine, name):
-    key = (engine, name if engine == "piper" else "")
+    global _reaper
+    key = _key(engine, name)
+    _last_used[key] = time.time()
+    if _reaper is None:
+        _reaper = threading.Thread(target=_reap, daemon=True)
+        _reaper.start()
     if key not in _loaded:
         model, extra = _files(engine, name)
         if engine == "piper":
