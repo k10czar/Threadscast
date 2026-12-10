@@ -39,19 +39,44 @@ HOME = os.path.expanduser("~")
 PORT = 8765
 URL = f"http://127.0.0.1:{PORT}/"
 IDLE_QUIT = 2 * 3600
+# Voices per language: Settings picks which languages the menus list. Edge voice ids are
+# <locale>-<Name>Neural; any voice from `edge-tts --list-voices` can be added.
 EDGE_VOICES = ["pt-BR-FranciscaNeural", "pt-BR-AntonioNeural", "pt-BR-ThalitaMultilingualNeural",
-          # English: the multilingual US voices also read the odd Portuguese word well.
-          "en-US-AvaMultilingualNeural", "en-US-AndrewMultilingualNeural",
-          "en-US-EmmaMultilingualNeural", "en-US-BrianMultilingualNeural",
-          "en-GB-SoniaNeural", "en-GB-RyanNeural"]
-# Local voices: (id, locale, name). The id says the engine; see local_voices.py.
+               "pt-PT-RaquelNeural", "pt-PT-DuarteNeural",
+               # English: the multilingual US voices also read the odd word in another language well.
+               "en-US-AvaMultilingualNeural", "en-US-AndrewMultilingualNeural",
+               "en-US-EmmaMultilingualNeural", "en-US-BrianMultilingualNeural",
+               "en-GB-SoniaNeural", "en-GB-RyanNeural",
+               "es-ES-ElviraNeural", "es-ES-AlvaroNeural", "es-MX-DaliaNeural", "es-MX-JorgeNeural",
+               "fr-FR-YvetteNeural", "fr-FR-YvesNeural", "de-DE-TanjaNeural", "de-DE-ChristophNeural",
+               "it-IT-ElsaNeural", "it-IT-GiuseppeMultilingualNeural", "nl-NL-ColetteNeural", "nl-NL-MaartenNeural",
+               "pl-PL-ZofiaNeural", "pl-PL-MarekNeural", "ru-RU-SvetlanaNeural", "ru-RU-DmitryNeural",
+               "uk-UA-PolinaNeural", "uk-UA-OstapNeural", "tr-TR-EmelNeural", "tr-TR-AhmetNeural",
+               "ar-SA-ZariyahNeural", "ar-SA-HamedNeural", "hi-IN-SwaraNeural", "hi-IN-MadhurNeural",
+               "ja-JP-NanamiNeural", "ja-JP-KeitaNeural", "ko-KR-SunHiNeural", "ko-KR-HyunsuMultilingualNeural",
+               "zh-CN-XiaoxiaoNeural", "zh-CN-YunxiNeural"]
+# Local voices: (id, locale, name). The id says the engine; see local_voices.py. Piper ids are
+# names from huggingface.co/rhasspy/piper-voices; Kokoro speaks only the languages in its KOKORO_LANG.
 LOCAL_VOICES = [("piper:pt_BR-faber-medium", "pt-BR", "Faber"), ("piper:pt_BR-cadu-medium", "pt-BR", "Cadu"),
                 ("piper:pt_BR-jeff-medium", "pt-BR", "Jeff"), ("piper:en_US-lessac-medium", "en-US", "Lessac"),
                 ("piper:en_US-amy-medium", "en-US", "Amy"), ("piper:en_GB-alan-medium", "en-GB", "Alan"),
+                ("piper:es_ES-davefx-medium", "es-ES", "Davefx"), ("piper:es_MX-claude-high", "es-MX", "Claude"),
+                ("piper:fr_FR-siwis-medium", "fr-FR", "Siwis"), ("piper:fr_FR-tom-medium", "fr-FR", "Tom"),
+                ("piper:de_DE-thorsten-medium", "de-DE", "Thorsten"), ("piper:de_DE-kerstin-medium", "de-DE", "Kerstin"),
+                ("piper:it_IT-paola-medium", "it-IT", "Paola"), ("piper:nl_NL-pim-medium", "nl-NL", "Pim"),
+                ("piper:pl_PL-gosia-medium", "pl-PL", "Gosia"), ("piper:pl_PL-darkman-medium", "pl-PL", "Darkman"),
+                ("piper:ru_RU-irina-medium", "ru-RU", "Irina"), ("piper:ru_RU-dmitri-medium", "ru-RU", "Dmitri"),
+                ("piper:uk_UA-lada-medium", "uk-UA", "Lada"), ("piper:tr_TR-dfki-medium", "tr-TR", "Dfki"),
+                ("piper:ar_JO-kareem-medium", "ar-JO", "Kareem"), ("piper:hi_IN-priyamvada-medium", "hi-IN", "Priyamvada"),
+                ("piper:zh_CN-huayan-medium", "zh-CN", "Huayan"),
                 ("kokoro:pf_dora", "pt-BR", "Dora"), ("kokoro:pm_alex", "pt-BR", "Alex"),
                 ("kokoro:pm_santa", "pt-BR", "Santa"), ("kokoro:af_heart", "en-US", "Heart"),
                 ("kokoro:af_bella", "en-US", "Bella"), ("kokoro:am_michael", "en-US", "Michael"),
-                ("kokoro:bf_emma", "en-GB", "Emma"), ("kokoro:bm_george", "en-GB", "George")]
+                ("kokoro:bf_emma", "en-GB", "Emma"), ("kokoro:bm_george", "en-GB", "George"),
+                ("kokoro:ef_dora", "es-ES", "Dora"), ("kokoro:em_alex", "es-ES", "Alex"),
+                ("kokoro:ff_siwis", "fr-FR", "Siwis"), ("kokoro:if_sara", "it-IT", "Sara"),
+                ("kokoro:im_nicola", "it-IT", "Nicola"), ("kokoro:hf_alpha", "hi-IN", "Alpha"),
+                ("kokoro:hm_omega", "hi-IN", "Omega")]
 # Local voices first: the first one (Piper's Faber) is the default of a new install.
 VOICE_INFO = {voice: (voice.split(":")[0], locale, name) for voice, locale, name in LOCAL_VOICES}
 VOICE_INFO.update({voice: ("edge", voice.rsplit("-", 1)[0],
@@ -392,24 +417,26 @@ def source_icon(app):
 
 def voice_group(voice):
     engine, locale, _ = VOICE_INFO[voice]
-    return list(ENGINES).index(engine), locale
+    return list(ENGINES).index(engine), locale.split("-")[0]
 
 
 def voice_options():
-    """One optgroup per engine and language; the page shows only the chosen engine's groups."""
+    """One optgroup per engine and language, each voice flagged with its region. The page shows
+    only the chosen engine's groups, for the languages picked in Settings."""
     groups = []
-    for (_, locale), voices in groupby(sorted(VOICES, key=voice_group), key=voice_group):
+    for (_, lang), voices in groupby(sorted(VOICES, key=voice_group), key=voice_group):
         voices = list(voices)
         engine = VOICE_INFO[voices[0]][0]
-        region = next((tag for tag in locale.split("-")[1:] if re.fullmatch(r"[A-Z]{2}", tag)), "")
-        flag = "".join(chr(0x1F1E6 + ord(letter) - ord("A")) for letter in region)
         options = []
         for voice in voices:
-            name = VOICE_INFO[voice][2]
+            _, locale, name = VOICE_INFO[voice]
+            region = next((tag for tag in locale.split("-")[1:] if re.fullmatch(r"[A-Z]{2}", tag)), "")
+            flag = "".join(chr(0x1F1E6 + ord(letter) - ord("A")) for letter in region)
             selected = " selected" if voice == VOICES[0] else ""
             label = html.escape(f"{flag} {name}" if flag else name)
-            options.append(f'<option value="{html.escape(voice)}"{selected}>{label}</option>')
-        groups.append(f'<optgroup label="{html.escape(locale)}" data-engine="{engine}">{"".join(options)}</optgroup>')
+            options.append(f'<option value="{html.escape(voice)}" data-locale="{html.escape(locale)}"{selected}>{label}</option>')
+        groups.append(f'<optgroup label="{html.escape(lang)}" data-engine="{engine}" data-lang="{html.escape(lang)}">'
+                      f'{"".join(options)}</optgroup>')
     return "".join(groups)
 
 
@@ -445,30 +472,61 @@ def usage_panel():
 
 # The desktop app serves /settings; in the browser the request fails and the button stays hidden.
 SETTINGS_JS = r"""
-(async () => {
-  const grp = document.getElementById('settings-grp'), btn = document.getElementById('settings-btn');
-  const panel = document.getElementById('settings');
-  let settings;
-  try {
-    const r = await fetch('/settings', { cache: 'no-store' });
-    if (!r.ok) return;
-    settings = await r.json();
-  } catch (e) { return; }
-  grp.hidden = false;
-  const save = () => fetch('/settings', { method: 'POST', body: JSON.stringify(settings) });
-  panel.querySelectorAll('input[type=checkbox][data-setting]').forEach(box => {
-    box.checked = !!settings[box.dataset.setting];
-    box.onchange = () => { settings[box.dataset.setting] = box.checked; save(); };
-  });
-  const opacity = panel.querySelector('[data-setting="widget_opacity"]'), shown = panel.querySelector('.opacity-value');
-  const showOpacity = () => { shown.textContent = Math.round(opacity.value * 100) + '%'; };
-  opacity.value = settings.widget_opacity; showOpacity();
-  opacity.oninput = showOpacity;
-  opacity.onchange = () => { settings.widget_opacity = parseFloat(opacity.value); save(); };
+(() => {
+  const btn = document.getElementById('settings-btn'), panel = document.getElementById('settings');
   const toggle = open => { panel.hidden = !open; btn.setAttribute('aria-expanded', open); btn.classList.toggle('on', open); };
   btn.onclick = e => { e.stopPropagation(); toggle(panel.hidden); };
   document.addEventListener('click', e => { if (!panel.hidden && !panel.contains(e.target)) toggle(false); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !panel.hidden) toggle(false); });
+
+  // Voice languages: the menus list only the checked ones; at least one stays checked.
+  const list = panel.querySelector('.languages'), defaultSel = document.getElementById('language-default');
+  const voiceCount = lang => voiceGroups.filter(g => g.dataset.lang === lang).reduce((n, g) => n + g.children.length, 0);
+  const boxes = [...catalogLangs].sort((a, b) => langName(a).localeCompare(langName(b))).map(lang => {
+    const label = document.createElement('label'), box = document.createElement('input'), count = document.createElement('span');
+    box.type = 'checkbox'; box.value = lang;
+    count.className = 'count'; count.textContent = voiceCount(lang);
+    count.title = voiceCount(lang) + ' voices across the models';
+    label.append(box, langName(lang), count);
+    list.append(label);
+    box.onchange = () => {
+      changeLanguages(box.checked ? [...languages, lang] : languages.filter(l => l !== lang), defaultLang);
+      showLanguages();
+    };
+    return box;
+  });
+  function showLanguages() {
+    boxes.forEach(box => {
+      box.checked = languages.includes(box.value);
+      box.disabled = box.checked && languages.length === 1;
+    });
+    defaultSel.replaceChildren(...languages.map(lang => new Option(langName(lang), lang)));
+    defaultSel.value = defaultLang;
+  }
+  defaultSel.onchange = () => { changeLanguages(languages, defaultSel.value); showLanguages(); };
+  showLanguages();
+
+  // The desktop app's own settings, saved in its profile through /settings.
+  (async () => {
+    const desktop = document.getElementById('desktop-settings');
+    let settings;
+    try {
+      const r = await fetch('/settings', { cache: 'no-store' });
+      if (!r.ok) return;
+      settings = await r.json();
+    } catch (e) { return; }
+    desktop.hidden = false;
+    const save = () => fetch('/settings', { method: 'POST', body: JSON.stringify(settings) });
+    desktop.querySelectorAll('input[type=checkbox][data-setting]').forEach(box => {
+      box.checked = !!settings[box.dataset.setting];
+      box.onchange = () => { settings[box.dataset.setting] = box.checked; save(); };
+    });
+    const opacity = desktop.querySelector('[data-setting="widget_opacity"]'), shown = desktop.querySelector('.opacity-value');
+    const showOpacity = () => { shown.textContent = Math.round(opacity.value * 100) + '%'; };
+    opacity.value = settings.widget_opacity; showOpacity();
+    opacity.oninput = showOpacity;
+    opacity.onchange = () => { settings.widget_opacity = parseFloat(opacity.value); save(); };
+  })();
 })();
 """
 
@@ -574,7 +632,7 @@ def render(replies):
 <label for="voice">Voice</label><select id="voice" aria-label="Voice">{voices}</select></span>
 <span class="grp"><button id="refresh" title="Bring in new replies without reloading (R)">🔄 Refresh</button><button id="wide" title="Let the text use the full width">↔ Full width</button><span id="status"></span></span>
 <span class="grp"><label for="theme">Theme</label><select id="theme"><option value="system">System</option><option value="paper">Paper</option><option value="light">Light</option><option value="orbit">Orbit</option><option value="dark">Dark</option></select></span>
-<span class="grp" id="settings-grp" hidden><button id="settings-btn" aria-expanded="false" aria-controls="settings" title="App settings">⚙ Settings</button></span>
+<span class="grp" id="settings-grp"><button id="settings-btn" aria-expanded="false" aria-controls="settings" title="Settings">⚙ Settings</button></span>
 <span class="hints" title="Space pause · Esc stop · j/k next/previous card · [ ] previous/next reply of the conversation · l read the top card · + - speed · click a paragraph to read from there"><kbd>Space</kbd> pause · <kbd>Esc</kbd> stop · <kbd>j</kbd><kbd>k</kbd> cards · <kbd>[</kbd><kbd>]</kbd> conversation · <kbd>l</kbd> read</span>
 </div>
 <div class="line setup" id="setup" hidden><span id="setupText"></span>
@@ -596,11 +654,18 @@ def render(replies):
 <div id="empty" role="status"{' hidden' if items else ''}>No replies to show.</div>
 </main></div>
 <audio id="player"></audio>
-<div class="settings" id="settings" hidden role="dialog" aria-label="App settings">
+<div class="settings" id="settings" hidden role="dialog" aria-label="Settings">
+<h3>Voice languages</h3>
+<p class="note">The Voice menu lists these languages. Local voices download on first use.</p>
+<div class="languages"></div>
+<label>Default language <select id="language-default"></select></label>
+<div id="desktop-settings" hidden>
+<h3>App</h3>
 <label><input type="checkbox" data-setting="widget_on_minimize"> Show the usage widget when the app is minimized</label>
 <label><input type="checkbox" data-setting="minimize_to_tray"> Minimize to the system tray</label>
 <label><input type="checkbox" data-setting="close_to_tray"> Close to the system tray (quit from the tray icon)</label>
 <label>Widget opacity <input type="range" min="0.4" max="1" step="0.05" data-setting="widget_opacity"> <span class="opacity-value"></span></label>
+</div>
 </div>
 <script>{SPEAKER_JS}{USAGE_JS}{SETTINGS_JS}</script>
 <script src="/audio-buffer.js"></script>
@@ -675,26 +740,65 @@ installBtn.onclick = async e => {
 ppBtn.onclick = () => { if (player.src) player.paused ? player.play() : player.pause(); else stop(); };
 let run = 0;
 let rate = parseFloat(localStorage.getItem('rate') || '1');
-const savedVoice = localStorage.getItem('voice');
-if ([...voiceSel.options].some(option => option.value === savedVoice)) voiceSel.value = savedVoice;
-if (typeof Intl.DisplayNames === 'function') {
-  const languageNames = new Intl.DisplayNames([document.documentElement.lang], { type: 'language', languageDisplay: 'standard' });
-  voiceSel.querySelectorAll('optgroup').forEach(group => { group.label = languageNames.of(group.label); });
-}
-// The model menu: the voice menu keeps only the chosen engine's groups, and each engine
-// remembers its last voice.
+// Languages: Settings picks which ones the voice menu lists and which comes first. Until then
+// the menu lists the system language and English, the system language as default. Within a
+// language, the system's region comes first (Brazil before Portugal on a pt-BR system).
 const engineSel = document.getElementById('engine');
 const voiceGroups = [...voiceSel.querySelectorAll('optgroup')];
-const engineOf = voice => voiceGroups.find(group => [...group.children].some(o => o.value === voice))?.dataset.engine;
-function showEngine(engine) {
-  const voice = voiceSel.value;
-  voiceSel.replaceChildren(...voiceGroups.filter(group => group.dataset.engine === engine));
-  const remembered = localStorage.getItem('voice-' + engine);
-  voiceSel.value = engineOf(voice) === engine ? voice
-    : [...voiceSel.options].some(o => o.value === remembered) ? remembered : voiceSel.options[0].value;
+const catalogLangs = [...new Set(voiceGroups.map(group => group.dataset.lang))];
+const systemLocale = (navigator.languages || [navigator.language]).find(tag => catalogLangs.includes(tag.split('-')[0])) || 'en-US';
+const systemLang = systemLocale.split('-')[0];
+const languageNames = typeof Intl.DisplayNames === 'function'
+  ? new Intl.DisplayNames([document.documentElement.lang], { type: 'language', languageDisplay: 'standard' }) : null;
+const langName = code => { try { return languageNames?.of(code) || code; } catch (e) { return code; } };
+const regionOf = option => option.dataset.locale.split('-')[1];
+voiceGroups.forEach(group => {
+  group.label = langName(group.dataset.lang);
+  const region = group.dataset.lang === systemLang ? systemLocale.split('-')[1] : group.dataset.lang === 'en' ? 'US' : '';
+  const options = [...group.children];
+  if (region) group.replaceChildren(...options.filter(o => regionOf(o) === region), ...options.filter(o => regionOf(o) !== region));
+});
+let languages, defaultLang;
+function setLanguages(langs, preferred, save) {
+  languages = catalogLangs.filter(lang => langs.includes(lang));
+  if (!languages.length) languages = catalogLangs.filter(lang => lang === systemLang || lang === 'en');
+  defaultLang = languages.includes(preferred) ? preferred : languages.includes(systemLang) ? systemLang : languages[0];
+  if (save) {
+    localStorage.setItem('languages', JSON.stringify(languages));
+    localStorage.setItem('language-default', defaultLang);
+  }
 }
-engineSel.value = engineOf(voiceSel.value) || 'piper';
-showEngine(engineSel.value);
+try { setLanguages(JSON.parse(localStorage.getItem('languages')) || [], localStorage.getItem('language-default')); }
+catch (e) { setLanguages([], null); }
+// The model menu: the voice menu keeps the chosen engine's groups in the chosen languages, the
+// default language first. Each engine remembers its last voice; one never picked starts on the
+// first voice of the default language. An engine without voices in those languages is disabled.
+const engineOf = voice => voiceGroups.find(group => [...group.children].some(o => o.value === voice))?.dataset.engine;
+const shownGroups = engine => voiceGroups
+  .filter(group => group.dataset.engine === engine && languages.includes(group.dataset.lang))
+  .sort((a, b) => (b.dataset.lang === defaultLang) - (a.dataset.lang === defaultLang));
+function showEngine(engine, preferred) {
+  voiceSel.replaceChildren(...shownGroups(engine));
+  const options = [...voiceSel.options], has = voice => options.some(o => o.value === voice);
+  const remembered = localStorage.getItem('voice-' + engine);
+  const first = options.find(o => o.parentElement.dataset.lang === defaultLang) || options[0];
+  voiceSel.value = has(preferred) ? preferred : has(remembered) ? remembered : first.value;
+}
+function fitVoices(preferred) {
+  [...engineSel.options].forEach(o => { o.disabled = !shownGroups(o.value).length; });
+  const engines = [engineOf(preferred), engineSel.value, ...[...engineSel.options].map(o => o.value)];
+  engineSel.value = engines.find(engine => engine && shownGroups(engine).length);
+  showEngine(engineSel.value, preferred);
+}
+// Settings calls this when the languages change; the voice changes only if its language went away.
+function changeLanguages(langs, preferred) {
+  const voice = voiceSel.value;
+  setLanguages(langs, preferred, true);
+  fitVoices(voice);
+  if (voiceSel.value !== voice) voiceSel.dispatchEvent(new Event('change'));
+}
+engineSel.value = 'piper';
+fitVoices(localStorage.getItem('voice'));
 engineSel.onchange = () => {
   showEngine(engineSel.value);
   voiceSel.dispatchEvent(new Event('change'));
