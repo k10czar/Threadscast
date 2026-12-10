@@ -75,6 +75,7 @@ header button:hover, header select:hover { background:var(--control-hover); }
 header button.on { background:#4a416e; border-color:#8272b9; color:#f7f4ff; }
 #voice { font-family:"Voice Flags", "DM Sans", "Segoe UI", sans-serif; }
 #engine .engine-mark { display:none; }
+#engine .engine-desc { display:none; }
 @supports (appearance: base-select) {
   #voice, #voice::picker(select), #engine, #engine::picker(select) { appearance:base-select; }
   #voice::picker(select), #engine::picker(select) { background:#252d3d; color:var(--fg); border:1px solid var(--edge); border-radius:7px; }
@@ -82,6 +83,13 @@ header button.on { background:#4a416e; border-color:#8272b9; color:#f7f4ff; }
   #voice option, #engine option { padding:.3em .65em; }
   #voice option:hover, #voice option:focus-visible, #engine option:hover, #engine option:focus-visible { background:var(--control-hover); }
   #engine .engine-mark { display:inline-block; width:.85em; height:.85em; margin-right:.35em; vertical-align:-.05em; }
+  #engine::picker(select) { max-width:min(30em, 92vw); }
+  #engine option { display:block; padding:.5em .75em; }
+  #engine option + option { border-top:1px solid var(--edge); }
+  #engine .engine-name { display:block; font-weight:600; }
+  #engine .engine-desc { display:block; margin-top:.2em; color:var(--muted); font-size:.85em; line-height:1.35; white-space:normal; }
+  #engine selectedcontent .engine-desc { display:none; }
+  #engine selectedcontent .engine-name { font-weight:inherit; }
 }
 .seg { display:inline-flex; gap:2px; }
 .seg button { border-radius:0; }
