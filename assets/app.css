@@ -84,15 +84,16 @@ header button.on { background:#4a416e; border-color:#8272b9; color:#f7f4ff; }
 #voice, .settings .languages, #language-default { font-family:"Voice Flags", "DM Sans", "Segoe UI", sans-serif; }
 #engine .engine-mark { display:none; }
 #engine .engine-desc { display:none; }
-/* Short of room, the toolbar drops words (fitToolbar): c1 the Refresh and Settings words, c2 the model's tag,
+/* Short of room, the toolbar drops words (fitToolbar): c1 the Refresh, Settings and theme words, c2 the model's tag,
    c3 the labels, c4 the speed slider (the presets stay). */
-header.c1 .btn-text, header.c2 #engine selectedcontent .engine-tag, header.c3 .line:first-child > .grp > label, header.c4 #speed { display:none; }
+header.c1 .btn-text, header.c1 #theme selectedcontent .theme-name, header.c2 #engine selectedcontent .engine-tag, header.c3 .line:first-child > .grp > label, header.c4 #speed { display:none; }
 @supports (appearance: base-select) {
-  #voice, #voice::picker(select), #engine, #engine::picker(select) { appearance:base-select; }
-  #voice::picker(select), #engine::picker(select) { background:#252d3d; color:var(--fg); border:1px solid var(--edge); border-radius:7px; }
+  #voice, #voice::picker(select), #engine, #engine::picker(select), #theme, #theme::picker(select) { appearance:base-select; }
+  #voice::picker(select), #engine::picker(select), #theme::picker(select) { background:#252d3d; color:var(--fg); border:1px solid var(--edge); border-radius:7px; }
   #voice optgroup > label { color:var(--muted); padding:.3em .65em; }
-  #voice option, #engine option { padding:.3em .65em; }
-  #voice option:hover, #voice option:focus-visible, #engine option:hover, #engine option:focus-visible { background:var(--control-hover); }
+  #voice option, #engine option, #theme option { padding:.3em .65em; }
+  #voice option:hover, #voice option:focus-visible, #engine option:hover, #engine option:focus-visible,
+  #theme option:hover, #theme option:focus-visible { background:var(--control-hover); }
   #engine .engine-mark { display:inline-block; width:.85em; height:.85em; margin-right:.35em; vertical-align:-.05em; }
   #engine::picker(select) { max-width:min(30em, 92vw); }
   #engine option { display:block; padding:.5em .75em; }
