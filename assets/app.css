@@ -241,13 +241,20 @@ article :is(h2,h3,h4,p,li,tr).reading { background:oklch(30% .09 var(--hue));
 .widget-new { margin:.5em 0 0; font-size:.86em; color:var(--muted); }
 .widget-new b { color:var(--fg); font-variant-numeric:tabular-nums; }
 
-/* Settings panel (desktop app) */
+/* Settings panel: voice languages; the desktop app adds its own section */
 .settings { position:fixed; z-index:5; top:calc(var(--hh, 4em) + .3em); right:max(1em, calc((100vw - var(--maxw)) / 2));
   display:grid; gap:.55em; padding:.8em 1em; border-radius:10px; font-size:.85em;
   background:var(--control); border:1px solid var(--edge); box-shadow:0 .6em 2em #0007; }
 .settings label { display:flex; gap:.6em; align-items:center; cursor:pointer; }
 .settings input[type=checkbox] { width:1.1em; height:1.1em; accent-color:var(--accent); }
 .settings input[type=range] { flex:1; accent-color:var(--accent); }
+.settings h3 { margin:.3em 0 0; font-size:1em; font-weight:600; color:var(--muted); }
+.settings .note { margin:0; color:var(--muted); font-size:.9em; }
+.settings .languages { display:grid; grid-template-columns:repeat(3, minmax(9em, 1fr)); gap:.35em 1.2em;
+  max-height:40vh; overflow:auto; }
+.settings .count { margin-left:auto; color:var(--muted); font-size:.85em; font-variant-numeric:tabular-nums; }
+.settings select { background:var(--control); color:var(--fg); border:1px solid var(--edge); border-radius:6px; padding:.2em .4em; font:inherit; }
+#desktop-settings { display:grid; gap:.55em; }
 .opacity-value { min-width:3em; text-align:right; font-variant-numeric:tabular-nums; }
 .widget-toolbar { display:flex; align-items:center; gap:6px; margin-bottom:8px; line-height:1.3; }
 .widget-toolbar .pywebview-drag-region { flex:1; padding:4px 0; color:var(--muted); font-size:.85em; cursor:move; }

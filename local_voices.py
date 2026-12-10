@@ -17,7 +17,8 @@ VOICE_DIR = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "Threadscast" / 
 KOKORO_RELEASE = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/"
 KOKORO_MODEL = "kokoro-v1.0.int8.onnx"  # the 8-bit model: a third of the full one's size
 KOKORO_VOICES = "voices-v1.0.bin"       # every Kokoro voice, as style vectors
-KOKORO_LANG = {"pt-BR": "pt-br", "en-US": "en-us", "en-GB": "en-gb"}
+KOKORO_LANG = {"pt-BR": "pt-br", "en-US": "en-us", "en-GB": "en-gb", "es-ES": "es", "fr-FR": "fr-fr",
+               "it-IT": "it", "hi-IN": "hi"}
 
 ENGINES = {
     "piper": {"package": "piper-tts", "module": "piper_tts", "size": "≈ 60 MB per voice"},
