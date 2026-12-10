@@ -277,7 +277,19 @@ article :is(h2,h3,h4,p,li,tr).reading { background:oklch(30% .09 var(--hue));
 #update-btn { margin-right:.4em; }
 .settings .lang-name { white-space:nowrap; }
 .settings .is-default .lang-name { font-weight:700; color:var(--accent); }
-.settings .about { margin:.4em 0 0; padding-top:.6em; border-top:1px solid var(--edge); color:var(--muted); font-size:.92em; }
+/* The footer stays at the bottom of the panel; the settings scroll above it. */
+.settings .about { position:sticky; bottom:-.8em; margin:.4em -1em -.8em; padding:.6em 1em .8em; display:flex; align-items:center; gap:.8em;
+  justify-content:space-between; border-top:1px solid var(--edge); background:var(--control); color:var(--muted); font-size:.92em; }
+.settings .about button { padding:.15em .55em; border:1px solid var(--edge); border-radius:6px; background:var(--control-hover); color:var(--fg); font:inherit; cursor:pointer; }
+dialog.privacy { width:min(46em, calc(100vw - 2em)); max-height:min(80vh, 50em); padding:0; display:none; flex-direction:column;
+  border:1px solid var(--edge); border-radius:12px; background:var(--control); color:var(--fg); box-shadow:0 1em 3em #000a; }
+dialog.privacy[open] { display:flex; }
+dialog.privacy::backdrop { background:#0009; }
+.privacy-text { overflow:auto; padding:.4em 1.4em 1em; line-height:1.5; font-size:.95em; }
+.privacy-text h1 { font-size:1.35em; } .privacy-text h2 { font-size:1.08em; margin-top:1.2em; }
+.privacy-text code { font-size:.88em; }
+dialog.privacy form { display:flex; justify-content:flex-end; padding:.7em 1.4em; border-top:1px solid var(--edge); }
+dialog.privacy form button { padding:.35em 1.1em; border:0; border-radius:6px; background:var(--accent); color:#111; font:inherit; font-weight:600; cursor:pointer; }
 .settings .about b { color:var(--fg); }
 .settings .about a { color:var(--accent); }
 .update-row { display:flex; flex-wrap:wrap; align-items:center; gap:.4em .8em; }

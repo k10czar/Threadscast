@@ -40,7 +40,16 @@ browser ──GET /────► server reads ~/.claude/projects/*/*.jsonl ─
 
 - Claude Code writes every conversation to `~/.claude/projects/<project>/<session>.jsonl`, and Codex to `~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl` (titles from `~/.codex/session_index.jsonl`). The server reads those files when the page loads, so every project shows up with no configuration. There is no list of *open* tabs in either app, so the page shows the threads answered most recently. Threads Codex starts by itself (reviews, sub-agents) are skipped. Chats on claude.ai or chatgpt.com live in the cloud and are not listed.
 - The server runs in Python without a framework. It runs hidden, uses about 30 MB, and quits after 2 idle hours. `python narrate.py --stop` stops it right away.
-- 🔒 **Privacy:** the page and the transcripts stay on your machine. With a Microsoft Edge voice, the text being read is sent to Microsoft's speech service (through [edge-tts](https://github.com/rany2/edge-tts)) to become audio. With a Piper or Kokoro voice it is not sent anywhere. The update check, when on, sends GitHub a plain request for the latest release, with no data of yours.
+
+## 🔒 Privacy
+
+Threadscast has no account, no analytics and no server of its own: nothing reaches its author. In short:
+
+- 📖 It **reads** your Claude Code and Codex transcripts, never changes them, and serves the page to this computer only.
+- 💾 It **keeps** your preferences and the voice models you download in `%LOCALAPPDATA%\Threadscast` (or the browser's storage); audio stays in memory.
+- 📤 **Out it goes** only: the text read by a Microsoft Edge voice (to Microsoft; Piper and Kokoro send nothing), your usage limits through the Claude and Codex programs you already use, the optional update check (GitHub), and the downloads you start.
+
+The full notice, written with Brazil's LGPD and the EU's GDPR in mind, is in [PRIVACY.md](PRIVACY.md) and behind **🔒 Privacy** in ⚙ Settings.
 
 ## 🚀 Install
 
