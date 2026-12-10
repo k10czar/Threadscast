@@ -73,6 +73,15 @@ header button, header select { background:var(--control); color:var(--fg); borde
   border-radius:7px; padding:.28em .65em; min-height:2em; cursor:pointer; font:inherit; }
 header button:hover, header select:hover { background:var(--control-hover); }
 header button.on { background:#4a416e; border-color:#8272b9; color:#f7f4ff; }
+.voice-state { display:inline-flex; width:1.35em; height:1.35em; margin-left:-.35em; }
+.voice-state svg { width:100%; height:100%; fill:none; stroke-width:2.4; stroke-linecap:round; }
+.voice-state .track { stroke:var(--edge); }
+.voice-state .arc { stroke:var(--accent); stroke-dasharray:50.3; stroke-dashoffset:50.3; transform:rotate(-90deg); transform-origin:center; transition:stroke-dashoffset .5s; }
+.voice-state .tick { stroke:var(--accent); opacity:0; transition:opacity .3s; }
+.voice-state[data-state="loading"] .arc { stroke-dashoffset:34; animation:voice-load 1s linear infinite; }
+.voice-state[data-state="ready"] .arc { stroke-dashoffset:0; }
+.voice-state[data-state="ready"] .tick { opacity:1; }
+@keyframes voice-load { to { transform:rotate(270deg); } }
 #voice, .settings .languages, #language-default { font-family:"Voice Flags", "DM Sans", "Segoe UI", sans-serif; }
 #engine .engine-mark { display:none; }
 #engine .engine-desc { display:none; }

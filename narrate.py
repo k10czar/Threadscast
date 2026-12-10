@@ -774,7 +774,8 @@ def render(replies):
 <span class="grp"><label for="speed">Speed</label><input id="speed" type="range" min="0.5" max="3" step="0.05" aria-label="Speed"><span id="speedLabel"></span></span>
 <span class="grp seg" id="presets"></span>
 <span class="grp"><label for="engine">Model</label><select id="engine" aria-label="Voice model"><button><selectedcontent></selectedcontent></button>{engine_options()}</select>
-<label for="voice">Voice</label><select id="voice" aria-label="Voice">{voices}</select></span>
+<label for="voice">Voice</label><select id="voice" aria-label="Voice">{voices}</select>
+<span id="voice-state" class="voice-state" role="img" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><circle class="track" cx="10" cy="10" r="8"/><circle class="arc" cx="10" cy="10" r="8"/><path class="tick" d="M6.2 10.4l2.5 2.4 5-5.2"/></svg></span></span>
 <span class="grp"><button id="refresh" title="Bring in new replies without reloading (R)">🔄 Refresh</button><button id="wide" title="Let the text use the full width">↔ Full width</button><span id="status"></span></span>
 <span class="grp"><label for="theme">Theme</label><select id="theme"><option value="system">System</option><option value="paper">Paper</option><option value="light">Light</option><option value="orbit">Orbit</option><option value="dark">Dark</option></select></span>
 <span class="grp" id="settings-grp"><button id="update-btn" hidden aria-expanded="false" aria-controls="update-note">⚠️</button><button id="settings-btn" aria-expanded="false" aria-controls="settings" title="Settings">⚙ Settings</button></span>
@@ -869,12 +870,39 @@ nowBar.querySelector('.nt').onclick = () => nowArticle && goTo(document.querySel
 // button asks the server to pip install the package and download the model.
 const setupBar = document.getElementById('setup'), installMsg = document.getElementById('installMsg');
 const installBtn = document.getElementById('install');
+// The local model's state beside the voice menu: an empty ring while it is not in memory (the
+// next play loads it, a second or two), a turning arc while it loads, a full ring with a tick
+// once it is in memory and speaks at once. The chosen voice is loaded as soon as it is picked,
+// and a model unused for 10 minutes is dropped to free its memory. Edge voices load nothing here.
+const voiceState = document.getElementById('voice-state');
+const VOICE_STATE_TITLES = {
+  cold: 'Not in memory: the first play loads it (a second or two). Loaded models are dropped after 10 idle minutes.',
+  loading: 'Loading the model into memory…',
+  ready: 'In memory: plays at once. Dropped after 10 idle minutes to free memory.',
+};
+let voiceStateTimer = 0;
+async function showVoiceState(preload) {
+  clearTimeout(voiceStateTimer);
+  const voice = voiceSel.value;
+  try {
+    if (preload) await fetch('/preload', { method: 'POST', body: JSON.stringify({ voice }) });
+    const { state } = await (await fetch('/voice-state?voice=' + encodeURIComponent(voice), { cache: 'no-store' })).json();
+    if (voice !== voiceSel.value) return;
+    voiceState.hidden = !(state in VOICE_STATE_TITLES);
+    voiceState.dataset.state = state;
+    voiceState.title = VOICE_STATE_TITLES[state] || '';
+    voiceState.setAttribute('aria-label', voiceState.title);
+    voiceStateTimer = setTimeout(showVoiceState, state === 'loading' ? 400 : 20000);
+  } catch (_) {}
+}
+
 async function checkSetup() {
   const voice = voiceSel.value;
   try {
     const h = await (await fetch('/health?voice=' + encodeURIComponent(voice), { cache: 'no-store' })).json();
     if (voice !== voiceSel.value) return;
     setupBar.hidden = !h.need;
+    showVoiceState(!h.need);
     if (!h.need) return;
     installMsg.textContent = '';
     document.getElementById('setupText').innerHTML = h.need === 'package'
@@ -1526,6 +1554,11 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, "text/plain", b"bye")
             threading.Thread(target=lambda: (time.sleep(0.2), os._exit(0)), daemon=True).start()
             return
+        if self.path.startswith("/voice-state"):
+            voice = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("voice", [""])[0]
+            state = ("remote" if VOICE_INFO.get(voice, ("edge",))[0] == "edge"
+                     else "setup" if local_voices.status(voice) else local_voices.state(voice))
+            return self._send(200, "application/json", json.dumps({"state": state}).encode())
         if self.path.startswith("/health"):
             voice = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("voice", [""])[0]
             setup = voice_setup(voice if voice in VOICE_INFO else VOICES[0])
@@ -1561,6 +1594,14 @@ class Handler(BaseHTTPRequestHandler):
         if not self.trusted_host() or self.from_other_site() or self.headers.get("Origin") is None:
             return self.send_error(403)
         last_hit = time.time()
+        if self.path == "/preload":
+            try:
+                voice = self.read_json().get("voice")
+            except (ValueError, AttributeError):
+                return self.send_error(400)
+            if voice in VOICE_INFO and VOICE_INFO[voice][0] != "edge":
+                local_voices.preload(voice, VOICE_INFO[voice][1])
+            return self._send(200, "application/json", b"{}")
         if self.path == "/install":
             try:
                 voice = self.read_json().get("voice")
