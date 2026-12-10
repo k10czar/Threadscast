@@ -99,9 +99,10 @@ header button.on { background:#4a416e; border-color:#8272b9; color:#f7f4ff; }
 #speedLabel { color:var(--fg); min-width:3.3em; font-variant-numeric:tabular-nums; }
 #status { color:#f0bc8a; max-width:16em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 #status:empty { display:none; }
-/* Settings sits at the far right, where programs keep it; the key hints get their own line under it. */
+/* Settings sits at the far right, where programs keep it; the key hints sit at the right of the
+   playback line, and give way to it when the line is short of room. */
 #settings-grp { margin-left:auto; }
-.hints { flex-basis:100%; text-align:right; color:var(--muted); font-size:.91em; }
+.hints { flex:none; margin-left:auto; white-space:nowrap; color:var(--muted); font-size:.91em; }
 #refresh.new { background:#285942; color:#effff6; animation:pulse 2s ease-in-out 3; }
 @keyframes pulse { 50% { box-shadow:0 0 0 4px #62a28050; } }
 @media (prefers-reduced-motion: reduce) { #refresh.new { animation:none; } }
