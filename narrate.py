@@ -105,7 +105,7 @@ ENGINES = {
 # Update check, when the page asks (an option in Settings): only the newest release's tag is
 # read from GitHub, at most every 6 hours. Nothing is downloaded or run: the page links to the
 # release page on github.com, built from the fixed repo and the checked tag.
-_release = {"at": 0.0, "tag": None}
+_release = {"at": 0.0, "tag": None, "ok": None, "forced": 0.0}
 _release_lock = threading.Lock()
 
 
@@ -113,8 +113,11 @@ def version_tuple(version):
     return tuple(int(part) for part in version.lstrip("v").split("."))
 
 
-def update_info():
+def update_info(force=False):
+    """force (Settings' Check now) skips the 6-hour wait, at most once every 10 seconds."""
     with _release_lock:
+        if force and time.time() - _release["forced"] > 10:
+            _release["forced"] = _release["at"] = time.time()
         if time.time() >= _release["at"]:
             try:
                 request = urllib.request.Request(f"https://api.github.com/repos/{REPO}/releases/latest",
@@ -124,11 +127,13 @@ def update_info():
                     tag = json.load(response).get("tag_name") or ""
                 _release["tag"] = tag if re.fullmatch(r"v?\d+(\.\d+){1,3}", tag) else None
                 _release["at"] = time.time() + 6 * 3600
+                _release["ok"] = True
             except (OSError, ValueError, AttributeError):
-                _release["at"] = time.time() + 30 * 60  # offline or rate limited: try again later
+                _release["at"] = time.time() + 30 * 60  # offline, rate limited or no release: try again later
+                _release["ok"] = False
         tag = _release["tag"]
     newer = bool(tag) and version_tuple(tag) > version_tuple(VERSION)
-    return {"current": VERSION, "latest": tag.lstrip("v") if tag else None, "newer": newer,
+    return {"current": VERSION, "latest": tag.lstrip("v") if tag else None, "newer": newer, "reached": _release["ok"],
             "installed": bool(getattr(sys, "frozen", False)),
             "url": f"https://github.com/{REPO}/releases/tag/{urllib.parse.quote(tag)}" if newer else None}
 
@@ -583,11 +588,15 @@ SETTINGS_JS = r"""
   const note = document.getElementById('update-note');
   let updateTimer = 0;
   const showNote = open => { note.hidden = !open; updateBtn.setAttribute('aria-expanded', open); updateBtn.classList.toggle('on', open); };
-  async function checkUpdate() {
+  const checkNow = document.getElementById('check-now'), updateResult = panel.querySelector('.update-result');
+  async function checkUpdate(force) {
     clearTimeout(updateTimer);
-    if (!updateBox.checked) { updateBtn.hidden = true; showNote(false); return; }
+    if (!updateBox.checked && !force) { updateBtn.hidden = true; showNote(false); return; }
     try {
-      const info = await (await fetch('/update', { cache: 'no-store' })).json();
+      const info = await (await fetch(force ? '/update?force=1' : '/update', { cache: 'no-store' })).json();
+      updateResult.textContent = info.newer ? `version ${info.latest} is available (⚠️ beside Settings)`
+        : info.reached === false ? "couldn't reach GitHub's releases (offline, or the repository is private)"
+        : `up to date (${info.current})`;
       updateBtn.hidden = !info.newer;
       if (info.newer) {
         updateBtn.title = `Your version (${info.current}) is out of date: version ${info.latest} is available. Click for how to update.`;
@@ -596,11 +605,12 @@ SETTINGS_JS = r"""
                             : 'Run git pull in the Threadscast folder, or see what changed on the release page.');
         note.querySelector('.update-link').href = info.url;
       }
-    } catch (e) {}
-    updateTimer = setTimeout(checkUpdate, 6 * 3600 * 1000);
+    } catch (e) { updateResult.textContent = "couldn't check"; }
+    if (updateBox.checked) updateTimer = setTimeout(checkUpdate, 6 * 3600 * 1000);
   }
+  checkNow.onclick = e => { e.stopPropagation(); updateResult.textContent = 'checking…'; checkUpdate(true); };
   updateBox.checked = localStorage.getItem('check-updates') !== '0';
-  updateBox.onchange = () => { localStorage.setItem('check-updates', updateBox.checked ? '1' : '0'); checkUpdate(); };
+  updateBox.onchange = () => { localStorage.setItem('check-updates', updateBox.checked ? '1' : '0'); updateResult.textContent = ''; checkUpdate(); };
   updateBtn.onclick = e => { e.stopPropagation(); toggle(false); showNote(note.hidden); };
   document.addEventListener('click', e => { if (!note.hidden && !note.contains(e.target)) showNote(false); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') showNote(false); });
@@ -614,7 +624,9 @@ SETTINGS_JS = r"""
     box.type = 'checkbox'; box.value = lang;
     count.className = 'count'; count.textContent = voiceCount(lang);
     count.title = voiceCount(lang) + ' voices across the models';
-    label.append(box, langName(lang), count);
+    const name = document.createElement('span');
+    name.className = 'lang-name'; name.textContent = `${langFlag(lang)} ${langName(lang)}`.trim();
+    label.append(box, name, count);
     list.append(label);
     box.onchange = () => {
       changeLanguages(box.checked ? [...languages, lang] : languages.filter(l => l !== lang), defaultLang);
@@ -626,8 +638,10 @@ SETTINGS_JS = r"""
     boxes.forEach(box => {
       box.checked = languages.includes(box.value);
       box.disabled = box.checked && languages.length === 1;
+      box.parentElement.classList.toggle('is-default', box.value === defaultLang);
+      box.parentElement.title = box.value === defaultLang ? 'The default language' : '';
     });
-    defaultSel.replaceChildren(...languages.map(lang => new Option(langName(lang), lang)));
+    defaultSel.replaceChildren(...languages.map(lang => new Option(`${langFlag(lang)} ${langName(lang)}`.trim(), lang)));
     defaultSel.value = defaultLang;
   }
   defaultSel.onchange = () => { changeLanguages(languages, defaultSel.value); showLanguages(); };
@@ -786,26 +800,27 @@ def render(replies):
 <a class="update-link" target="_blank" rel="noopener noreferrer">Open the release page</a>
 </div>
 <div class="settings" id="settings" hidden role="dialog" aria-label="Settings">
-<h3>Voice languages</h3>
-<p class="note">The Voice menu lists these languages. Local voices download on first use.</p>
-<div class="languages"></div>
-<label>Default language <select id="language-default"></select></label>
-<h3>Speed presets</h3>
-<p class="note">The speed buttons in the toolbar. Give one a key to jump to it.</p>
-<div class="presets-edit"></div>
-<button type="button" class="add-preset">+ Add speed</button>
-<h3>Updates</h3>
-<label><input type="checkbox" id="check-updates"> Check GitHub for a newer version (every 6 hours; nothing is downloaded)</label>
-<h3>Shortcuts <button type="button" class="reset-keys">Reset</button></h3>
-<p class="note">Click a key, then press the new one. Backspace clears it; Esc cancels.</p>
-<div class="shortcuts"></div>
 <div id="desktop-settings" hidden>
-<h3>App</h3>
+<h3>🖥️ App</h3>
 <label><input type="checkbox" data-setting="widget_on_minimize"> Show the usage widget when the app is minimized</label>
 <label><input type="checkbox" data-setting="minimize_to_tray"> Minimize to the system tray</label>
 <label><input type="checkbox" data-setting="close_to_tray"> Close to the system tray (quit from the tray icon)</label>
 <label>Widget opacity <input type="range" min="0.4" max="1" step="0.05" data-setting="widget_opacity"> <span class="opacity-value"></span></label>
 </div>
+<h3>🌐 Voice languages</h3>
+<p class="note">The Voice menu lists these languages. Local voices download on first use.</p>
+<div class="languages"></div>
+<label>Default language <select id="language-default"></select></label>
+<h3>⏩ Speed presets</h3>
+<p class="note">The speed buttons in the toolbar. Give one a key to jump to it.</p>
+<div class="presets-edit"></div>
+<button type="button" class="add-preset">+ Add speed</button>
+<h3>🔔 Updates</h3>
+<div class="update-row"><label><input type="checkbox" id="check-updates"> Check GitHub for a newer version (every 6 hours; nothing is downloaded)</label>
+<button type="button" id="check-now">Check now</button> <span class="update-result" role="status"></span></div>
+<h3>⌨️ Shortcuts <button type="button" class="reset-keys">Reset</button></h3>
+<p class="note">Click a key, then press the new one. Backspace clears it; Esc cancels.</p>
+<div class="shortcuts"></div>
 </div>
 <script>{SPEAKER_JS}{USAGE_JS}{SETTINGS_JS}</script>
 <script src="/audio-buffer.js"></script>
@@ -892,12 +907,17 @@ const languageNames = typeof Intl.DisplayNames === 'function'
   ? new Intl.DisplayNames([document.documentElement.lang], { type: 'language', languageDisplay: 'standard' }) : null;
 const langName = code => { try { return languageNames?.of(code) || code; } catch (e) { return code; } };
 const regionOf = option => option.dataset.locale.split('-')[1];
+const flagOf = region => region ? String.fromCodePoint(...[...region].map(c => 0x1F1E6 + c.charCodeAt(0) - 65)) : '';
 voiceGroups.forEach(group => {
   group.label = langName(group.dataset.lang);
   const region = group.dataset.lang === systemLang ? systemLocale.split('-')[1] : group.dataset.lang === 'en' ? 'US' : '';
   const options = [...group.children];
   if (region) group.replaceChildren(...options.filter(o => regionOf(o) === region), ...options.filter(o => regionOf(o) !== region));
 });
+// A language's flag: the region listed first (the system's, US for English), none for Arabic,
+// which no one country stands for.
+const langFlag = lang => lang === 'ar' ? ''
+  : flagOf(regionOf(voiceGroups.find(group => group.dataset.lang === lang).children[0]));
 let languages, defaultLang;
 function setLanguages(langs, preferred, save) {
   languages = catalogLangs.filter(lang => langs.includes(lang));
@@ -1498,8 +1518,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, "application/json", json.dumps(new_since_open()).encode())
         if self.path == "/usage":
             return self._send(200, "application/json", json.dumps(usage_snapshot()).encode())
-        if self.path == "/update":
-            return self._send(200, "application/json", json.dumps(update_info()).encode())
+        if self.path in ("/update", "/update?force=1"):
+            return self._send(200, "application/json", json.dumps(update_info(self.path.endswith("force=1"))).encode())
         if self.path == "/audio-cache":
             return self._send(200, "application/json", json.dumps(AUDIO_CACHE.snapshot()).encode())
         if self.path in STATIC_FILES:
