@@ -15,7 +15,7 @@ Threadscast gives Claude Code and Codex a shared read-aloud page: each conversat
 - 🎨 **Same look as the panel.** Emoji, colored words (the `$\color{...}{...}$` LaTeX the panel renders), bold, code and tables are kept. The voice skips the emoji.
 - 🌍 **Themes.** System follows your device appearance, using the warm Paper theme for light mode and Orbit for dark mode. Choose Paper, Light, Orbit, or Dark in the toolbar to save a manual preference. Orbit shifts a softened view of Earth and changes the color of the sky as you scroll.
 - 🔊 **Narration.** 🔊 reads a reply from the top, and a click on any paragraph starts reading there. The block being read is highlighted, and a bar under the toolbar shows a play/pause button, the thread, *reply N of M* and *part N of M*. Space pauses and Esc stops.
-- ⏩ **Speed from 0.5× to 3×,** with a slider and presets. The speed changes live, without restarting the sentence.
+- ⏩ **Speed from 0.5× to 3×,** with a slider and preset buttons. The speed changes live, without restarting the sentence. ⚙ Settings picks the presets (up to 8) and can give each one a key.
 - ⚡ **No waiting between sentences.** While a block plays, the next ones are generated one at a time, up to 4 ahead. When the session cache reaches 500 clips or 100 MB, it discards the least recently used clips down to half the limit reached. The last played clip is kept.
 - ⬇️ **Buffer audio.** Use Buffer on a reply or the arrow in a thread row to prepare its shown replies with the selected voice. The toolbar shows the clips being prepared, and the controls show which clips are still cached.
 - 🔄 **New replies without reloading.** Every 15 s the 🔄 button turns green with the number of new replies. A click (or R) brings them in without stopping the voice. F5 works too.
@@ -69,6 +69,8 @@ VS Code's files are backed up as `*.bak` before the first change, and the instal
 Without VS Code, run `python narrate.py` from a terminal, a desktop shortcut or any launcher. While the server runs, the page also works as a browser bookmark.
 
 ## ⌨️ Use
+
+The keys below are the defaults: ⚙ Settings → *Shortcuts* changes any of them (click a key, press the new one; Backspace clears it), and *Reset* brings them back.
 
 | | |
 |---|---|

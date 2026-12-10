@@ -474,10 +474,75 @@ def usage_panel():
 SETTINGS_JS = r"""
 (() => {
   const btn = document.getElementById('settings-btn'), panel = document.getElementById('settings');
-  const toggle = open => { panel.hidden = !open; btn.setAttribute('aria-expanded', open); btn.classList.toggle('on', open); };
+  let endCapture = () => {};
+  const toggle = open => {
+    if (!open) endCapture();
+    panel.hidden = !open; btn.setAttribute('aria-expanded', open); btn.classList.toggle('on', open);
+  };
   btn.onclick = e => { e.stopPropagation(); toggle(panel.hidden); };
   document.addEventListener('click', e => { if (!panel.hidden && !panel.contains(e.target)) toggle(false); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !panel.hidden) toggle(false); });
+
+  // Key capture: the next key pressed (without Ctrl, Alt or Meta) goes to the button's slot.
+  function keyButton(key, assign) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'key';
+    b.innerHTML = key ? kbd(key) : '<span class="none">none</span>';
+    b.onclick = e => {
+      e.stopPropagation();
+      endCapture();
+      b.classList.add('on'); b.textContent = 'press a key';
+      const onKey = ev => {
+        if (['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'Tab'].includes(ev.key) || ev.ctrlKey || ev.altKey || ev.metaKey) return;
+        ev.preventDefault(); ev.stopImmediatePropagation();
+        endCapture();
+        if (ev.key === 'Escape') return showKeys();
+        assign(ev.key === 'Backspace' || ev.key === 'Delete' ? '' : ev.key);
+        saveHotkeys(); savePresets(); showKeys();
+      };
+      addEventListener('keydown', onKey, true);
+      endCapture = () => { removeEventListener('keydown', onKey, true); endCapture = () => {}; };
+    };
+    return b;
+  }
+  const presetsEdit = panel.querySelector('.presets-edit'), shortcuts = panel.querySelector('.shortcuts');
+  const addPreset = panel.querySelector('.add-preset');
+  function showKeys() {
+    presetsEdit.replaceChildren(...presets.map(p => {
+      const row = document.createElement('div'), input = document.createElement('input'), remove = document.createElement('button');
+      row.className = 'preset';
+      input.type = 'number'; input.min = 0.5; input.max = 3; input.step = 0.05; input.value = p.rate;
+      input.setAttribute('aria-label', 'Speed');
+      input.onchange = () => {
+        if (!isFinite(parseFloat(input.value))) return showKeys();
+        p.rate = clampRate(parseFloat(input.value)); savePresets(); showKeys();
+      };
+      remove.type = 'button'; remove.className = 'remove'; remove.textContent = '✕'; remove.title = 'Remove this speed';
+      remove.disabled = presets.length === 1;
+      remove.onclick = e => { e.stopPropagation(); presets = presets.filter(x => x !== p); savePresets(); showHints(); showKeys(); };
+      row.append(input, document.createTextNode('x'), keyButton(p.key, key => { claimKey(key); p.key = key; }), remove);
+      return row;
+    }));
+    addPreset.disabled = presets.length >= 8;
+    shortcuts.replaceChildren(...SHORTCUTS.flatMap(([id, what]) => {
+      const name = document.createElement('span');
+      name.textContent = what;
+      return [name, keyButton(hotkeys[id], key => { claimKey(key); hotkeys[id] = key; })];
+    }));
+  }
+  addPreset.onclick = e => {
+    e.stopPropagation();
+    const next = clampRate(Math.max(...presets.map(p => p.rate)) + 0.25);
+    presets.push({ rate: presets.some(p => p.rate === next) ? 1 : next, key: '' });
+    savePresets(); showKeys();
+  };
+  panel.querySelector('.reset-keys').onclick = e => {
+    e.stopPropagation();
+    hotkeys = { ...DEFAULT_HOTKEYS };
+    presets.forEach(p => { if (Object.values(hotkeys).includes(p.key)) p.key = ''; });
+    saveHotkeys(); savePresets(); showKeys();
+  };
+  showKeys();
 
   // Voice languages: the menus list only the checked ones; at least one stays checked.
   const list = panel.querySelector('.languages'), defaultSel = document.getElementById('language-default');
@@ -627,13 +692,13 @@ def render(replies):
 <div class="orbit-scene" aria-hidden="true"></div>
 <header><div class="hwrap"><div class="line">
 <span class="grp"><label for="speed">Speed</label><input id="speed" type="range" min="0.5" max="3" step="0.05" aria-label="Speed"><span id="speedLabel"></span></span>
-<span class="grp seg"><button data-rate="1">1x</button><button data-rate="1.25">1,25x</button><button data-rate="1.5">1,5x</button><button data-rate="1.75">1,75x</button><button data-rate="2">2x</button></span>
+<span class="grp seg" id="presets"></span>
 <span class="grp"><label for="engine">Model</label><select id="engine" aria-label="Voice model"><button><selectedcontent></selectedcontent></button>{engine_options()}</select>
 <label for="voice">Voice</label><select id="voice" aria-label="Voice">{voices}</select></span>
 <span class="grp"><button id="refresh" title="Bring in new replies without reloading (R)">🔄 Refresh</button><button id="wide" title="Let the text use the full width">↔ Full width</button><span id="status"></span></span>
 <span class="grp"><label for="theme">Theme</label><select id="theme"><option value="system">System</option><option value="paper">Paper</option><option value="light">Light</option><option value="orbit">Orbit</option><option value="dark">Dark</option></select></span>
 <span class="grp" id="settings-grp"><button id="settings-btn" aria-expanded="false" aria-controls="settings" title="Settings">⚙ Settings</button></span>
-<span class="hints" title="Space pause · Esc stop · j/k next/previous card · [ ] previous/next reply of the thread · l read the top card · + - speed · click a paragraph to read from there"><kbd>Space</kbd> pause · <kbd>Esc</kbd> stop · <kbd>j</kbd><kbd>k</kbd> cards · <kbd>[</kbd><kbd>]</kbd> thread · <kbd>l</kbd> read</span>
+<span class="hints" id="hints"></span>
 </div>
 <div class="line setup" id="setup" hidden><span id="setupText"></span>
 <button id="install"></button> <span class="manual" id="setupManual"></span> <span id="installMsg"></span></div>
@@ -659,6 +724,13 @@ def render(replies):
 <p class="note">The Voice menu lists these languages. Local voices download on first use.</p>
 <div class="languages"></div>
 <label>Default language <select id="language-default"></select></label>
+<h3>Speed presets</h3>
+<p class="note">The speed buttons in the toolbar. Give one a key to jump to it.</p>
+<div class="presets-edit"></div>
+<button type="button" class="add-preset">+ Add speed</button>
+<h3>Shortcuts <button type="button" class="reset-keys">Reset</button></h3>
+<p class="note">Click a key, then press the new one. Backspace clears it; Esc cancels.</p>
+<div class="shortcuts"></div>
 <div id="desktop-settings" hidden>
 <h3>App</h3>
 <label><input type="checkbox" data-setting="widget_on_minimize"> Show the usage widget when the app is minimized</label>
@@ -823,8 +895,56 @@ themeSelect.onchange = () => {
   localStorage.setItem('theme', themeSelect.value);
 };
 
+// Speed presets and keyboard shortcuts: both edited in Settings and saved in this browser
+// (or the app's profile). A preset can have its own key; a key belongs to one thing at a time.
+const clampRate = r => Math.min(3, Math.max(0.5, Math.round(r * 100) / 100));
+const rateLabel = r => String(r).replace('.', ',') + 'x';
+const DEFAULT_PRESETS = [1, 1.25, 1.5, 1.75, 2].map(rate => ({ rate, key: '' }));
+const SHORTCUTS = [['pause', 'Pause or resume', ' '], ['stop', 'Stop', 'Escape'], ['next', 'Next card', 'j'],
+  ['previous', 'Previous card', 'k'], ['older', 'Previous reply of the thread', '['], ['newer', 'Next reply of the thread', ']'],
+  ['read', 'Read the top card', 'l'], ['faster', 'Faster', '+'], ['slower', 'Slower', '-'], ['refresh', 'Bring in new replies', 'r']];
+const DEFAULT_HOTKEYS = Object.fromEntries(SHORTCUTS.map(([id, , key]) => [id, key]));
+const loadJSON = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch (e) { return fallback; } };
+let presets = loadJSON('speed-presets', DEFAULT_PRESETS)
+  .filter(p => typeof p?.rate === 'number').map(p => ({ rate: clampRate(p.rate), key: p.key || '' }));
+if (!presets.length) presets = DEFAULT_PRESETS;
+let hotkeys = { ...DEFAULT_HOTKEYS, ...loadJSON('hotkeys', {}) };
+const keyName = key => ({ ' ': 'Space', Escape: 'Esc', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→' }[key] || key);
+const kbd = key => `<kbd>${keyName(key).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`)}</kbd>`;
+function savePresets() {
+  presets.sort((a, b) => a.rate - b.rate);
+  presets = presets.filter((p, i) => i === 0 || p.rate !== presets[i - 1].rate);
+  localStorage.setItem('speed-presets', JSON.stringify(presets));
+  showPresets();
+}
+function saveHotkeys() { localStorage.setItem('hotkeys', JSON.stringify(hotkeys)); showHints(); }
+// Gives a key to one shortcut or preset and takes it from any other.
+function claimKey(key) {
+  if (!key) return;
+  for (const id in hotkeys) if (hotkeys[id] === key) hotkeys[id] = '';
+  presets.forEach(p => { if (p.key === key) p.key = ''; });
+}
+function showPresets() {
+  document.getElementById('presets').replaceChildren(...presets.map(p => {
+    const b = document.createElement('button');
+    b.dataset.rate = p.rate; b.textContent = rateLabel(p.rate);
+    b.title = p.key ? `${rateLabel(p.rate)} (${keyName(p.key)})` : rateLabel(p.rate);
+    b.onclick = () => setRate(p.rate);
+    return b;
+  }));
+  setRate(rate);
+}
+function showHints() {
+  const k = id => hotkeys[id] ? kbd(hotkeys[id]) : '';
+  const parts = [[k('pause'), 'pause'], [k('stop'), 'stop'], [k('next') + k('previous'), 'cards'],
+    [k('older') + k('newer'), 'thread'], [k('read'), 'read']].filter(([keys]) => keys);
+  const hints = document.getElementById('hints');
+  hints.innerHTML = parts.map(([keys, what]) => `${keys} ${what}`).join(' · ');
+  hints.title = SHORTCUTS.filter(([id]) => hotkeys[id]).map(([id, what]) => `${keyName(hotkeys[id])} ${what.toLowerCase()}`)
+    .concat(presets.filter(p => p.key).map(p => `${keyName(p.key)} ${rateLabel(p.rate)}`), ['click a paragraph to read from there']).join(' · ');
+}
 function setRate(r) {
-  rate = Math.min(3, Math.max(0.5, Math.round(r * 100) / 100));
+  rate = clampRate(r);
   slider.value = rate;
   label.textContent = rate.toFixed(2).replace('.', ',') + 'x';
   player.defaultPlaybackRate = rate; player.playbackRate = rate;
@@ -832,8 +952,8 @@ function setRate(r) {
   document.querySelectorAll('header button[data-rate]').forEach(b => b.classList.toggle('on', parseFloat(b.dataset.rate) === rate));
 }
 setRate(rate);
+showPresets(); showHints();
 slider.oninput = () => setRate(parseFloat(slider.value));
-document.querySelectorAll('header button[data-rate]').forEach(b => b.onclick = () => setRate(parseFloat(b.dataset.rate)));
 voiceSel.onchange = () => {
   localStorage.setItem('voice', voiceSel.value);
   localStorage.setItem('voice-' + engineSel.value, voiceSel.value);
@@ -1106,7 +1226,7 @@ async function check() {
 }
 check(); setInterval(check, 15000);
 
-// Keyboard: j/k cards, [ ] older/newer reply of the conversation, l reads the top card, +/- speed.
+// Keyboard: the shortcuts and preset keys set in Settings (defaults in SHORTCUTS).
 const visibleCards = () => [...list.querySelectorAll(':scope > article:not(.hid)')];
 function topCard() {
   const cards = visibleCards();
@@ -1115,22 +1235,26 @@ function topCard() {
 }
 document.addEventListener('keydown', e => {
   const tag = e.target.tagName;
-  if (e.key === 'Escape') stop();
+  if (e.key === 'Escape' && hotkeys.stop === 'Escape') stop();
   if (e.ctrlKey || e.metaKey || e.altKey || tag === 'INPUT' || tag === 'SELECT') return;
-  if (e.key === 'r') refresh();
-  else if (e.key === ' ' && player.src && tag !== 'BUTTON') { e.preventDefault(); player.paused ? player.play() : player.pause(); }
-  else if (e.key === 'j' || e.key === 'k') {
+  const key = e.key === '=' && hotkeys.faster === '+' ? '+' : e.key;  // + without Shift
+  const preset = presets.find(p => p.key === key);
+  if (preset) return setRate(preset.rate);
+  const action = Object.keys(hotkeys).find(id => hotkeys[id] === key);
+  if (action === 'refresh') refresh();
+  else if (action === 'stop') stop();
+  else if (action === 'pause' && player.src && !(key === ' ' && tag === 'BUTTON')) {
+    e.preventDefault(); player.paused ? player.play() : player.pause();
+  }
+  else if (action === 'next' || action === 'previous') {
     const cards = visibleCards(), cur = topCard();
-    const target = cards[cards.indexOf(cur) + (e.key === 'j' ? 1 : -1)];
+    const target = cards[cards.indexOf(cur) + (action === 'next' ? 1 : -1)];
     if (target) goTo(target);
   }
-  else if (e.key === '[' || e.key === ']') {
-    const cur = topCard();
-    cur?.querySelector(e.key === '[' ? '.nav.old' : '.nav.new')?.click();
-  }
-  else if (e.key === 'l') { const cur = topCard(); if (cur) readFrom(cur, null); }
-  else if (e.key === '+' || e.key === '=') setRate(rate + 0.25);
-  else if (e.key === '-') setRate(rate - 0.25);
+  else if (action === 'older' || action === 'newer') topCard()?.querySelector(action === 'older' ? '.nav.old' : '.nav.new')?.click();
+  else if (action === 'read') { const cur = topCard(); if (cur) readFrom(cur, null); }
+  else if (action === 'faster') setRate(rate + 0.25);
+  else if (action === 'slower') setRate(rate - 0.25);
 });
 """
 
