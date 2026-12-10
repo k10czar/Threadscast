@@ -52,17 +52,28 @@ LOCAL_VOICES = [("piper:pt_BR-faber-medium", "pt-BR", "Faber"), ("piper:pt_BR-ca
                 ("kokoro:pm_santa", "pt-BR", "Santa"), ("kokoro:af_heart", "en-US", "Heart"),
                 ("kokoro:af_bella", "en-US", "Bella"), ("kokoro:am_michael", "en-US", "Michael"),
                 ("kokoro:bf_emma", "en-GB", "Emma"), ("kokoro:bm_george", "en-GB", "George")]
-VOICE_INFO = {voice: ("edge", voice.rsplit("-", 1)[0],
-                      voice.rsplit("-", 1)[-1].removesuffix("Neural").removesuffix("Multilingual"))
-              for voice in EDGE_VOICES}
-VOICE_INFO.update({voice: (voice.split(":")[0], locale, name) for voice, locale, name in LOCAL_VOICES})
+# Local voices first: the first one (Piper's Faber) is the default of a new install.
+VOICE_INFO = {voice: (voice.split(":")[0], locale, name) for voice, locale, name in LOCAL_VOICES}
+VOICE_INFO.update({voice: ("edge", voice.rsplit("-", 1)[0],
+                           voice.rsplit("-", 1)[-1].removesuffix("Neural").removesuffix("Multilingual"))
+                   for voice in EDGE_VOICES})
 VOICES = list(VOICE_INFO)
 # The engine menu: Microsoft's mark and a globe say the text goes online; the others stay here.
 MICROSOFT_MARK = ('<svg class="engine-mark" viewBox="0 0 22 22" aria-hidden="true"><rect width="10" height="10" fill="#f25022"/>'
                   '<rect x="12" width="10" height="10" fill="#7fba00"/><rect y="12" width="10" height="10" fill="#00a4ef"/>'
                   '<rect x="12" y="12" width="10" height="10" fill="#ffb900"/></svg>')
-ENGINES = {"edge": f"{MICROSOFT_MARK}🌐 Microsoft Edge · online",
-           "piper": "💻 Piper · local", "kokoro": "💻 Kokoro · local"}
+# (label, description): the description shows only in the open menu. Memory measured with one voice loaded.
+ENGINES = {
+    "piper": ("💻 Piper · local, light",
+              "Runs on this computer, on the CPU. About 60 MB to download per voice and 200 MB of memory "
+              "once used. Speaks almost at once; the voices sound a little robotic."),
+    "kokoro": ("💻 Kokoro · local, medium",
+               "Runs on this computer, on the CPU. About 120 MB to download once, for all its voices, and "
+               "350 MB of memory once used. About a second per paragraph; more natural, best in English."),
+    "edge": (f"{MICROSOFT_MARK}🌐 Microsoft Edge · online",
+             "Sends the text being read to Microsoft's online speech service. Nothing to download or run "
+             "here. The most natural voices, but it needs the internet and can lag while it generates."),
+}
 
 # Transcript timestamps are UTC ISO strings ending in Z, so this compares as text.
 OPENED_AT = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
@@ -403,7 +414,9 @@ def voice_options():
 
 
 def engine_options():
-    return "".join(f'<option value="{engine}">{label}</option>' for engine, label in ENGINES.items())
+    return "".join(f'<option value="{engine}"><span class="engine-name">{label}</span>'
+                   f'<span class="engine-desc">{html.escape(description)}</span></option>'
+                   for engine, (label, description) in ENGINES.items())
 
 
 def usage_panel():
@@ -658,7 +671,8 @@ installBtn.onclick = async e => {
   } catch (err) { installMsg.textContent = 'failed: server not answering'; }
   e.target.disabled = false;
 };
-ppBtn.onclick = () => { if (player.src) player.paused ? player.play() : player.pause(); };
+// With no clip loaded (one is being made, or failed), the button stops the reading instead.
+ppBtn.onclick = () => { if (player.src) player.paused ? player.play() : player.pause(); else stop(); };
 let run = 0;
 let rate = parseFloat(localStorage.getItem('rate') || '1');
 const savedVoice = localStorage.getItem('voice');
@@ -679,7 +693,7 @@ function showEngine(engine) {
   voiceSel.value = engineOf(voice) === engine ? voice
     : [...voiceSel.options].some(o => o.value === remembered) ? remembered : voiceSel.options[0].value;
 }
-engineSel.value = engineOf(voiceSel.value) || 'edge';
+engineSel.value = engineOf(voiceSel.value) || 'piper';
 showEngine(engineSel.value);
 engineSel.onchange = () => {
   showEngine(engineSel.value);
@@ -759,6 +773,7 @@ function readFrom(article, startEl) {
   let i = Math.max(0, blocks.indexOf(startEl));
   const button = article.querySelector('.say');
   button.classList.add('on'); button.textContent = '⏸';
+  let failures = 0;
   const next = async () => {
     if (mine !== run) return;
     releaseAudio();
@@ -770,13 +785,21 @@ function readFrom(article, startEl) {
     let audio;
     try { status.textContent = ''; audio = await audioFor(spoken(el), false, blockLabel(article, i - 1)); }
     catch (e) {
-      if (mine === run) {
+      if (mine !== run) return;
+      if (e.message === '409') {  // the voice's package or model is missing: the setup bar says how
+        stop(); checkSetup();
+        status.textContent = 'this voice is not set up yet';
+      } else if (++failures >= 3) {
+        stop();
+        status.textContent = 'no audio: stopped after 3 failures (server or internet down?)';
+      } else {
         status.textContent = 'no audio (server or internet down?)';
         setTimeout(next, 800);
       }
       return;
     }
     if (mine !== run) return;
+    failures = 0;
     player.src = URL.createObjectURL(audio); player.defaultPlaybackRate = rate; player.playbackRate = rate;
     player.onended = next;
     player.play().catch(() => {
@@ -1213,6 +1236,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             req = self.read_json()
             voice = req["voice"] if req.get("voice") in VOICES else VOICES[0]
+            if voice_setup(voice)["need"]:
+                return self._send(409, "text/plain", b"voice not set up")
             text = req["text"][:3000]
             key = hashlib.sha1((voice + "|" + text).encode("utf-8")).hexdigest()
             prefetch = req.get("prefetch") is True
