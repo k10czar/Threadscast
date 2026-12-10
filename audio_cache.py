@@ -1,4 +1,4 @@
-"""Bounded, in-memory cache for synthesized MP3 clips."""
+"""Bounded, in-memory cache for synthesized audio clips (MP3 or WAV)."""
 
 from collections import OrderedDict
 from concurrent.futures import Future

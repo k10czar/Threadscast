@@ -74,12 +74,14 @@ header button, header select { background:var(--control); color:var(--fg); borde
 header button:hover, header select:hover { background:var(--control-hover); }
 header button.on { background:#4a416e; border-color:#8272b9; color:#f7f4ff; }
 #voice { font-family:"Voice Flags", "DM Sans", "Segoe UI", sans-serif; }
+#engine .engine-mark { display:none; }
 @supports (appearance: base-select) {
-  #voice, #voice::picker(select) { appearance:base-select; }
-  #voice::picker(select) { background:#252d3d; color:var(--fg); border:1px solid var(--edge); border-radius:7px; }
+  #voice, #voice::picker(select), #engine, #engine::picker(select) { appearance:base-select; }
+  #voice::picker(select), #engine::picker(select) { background:#252d3d; color:var(--fg); border:1px solid var(--edge); border-radius:7px; }
   #voice optgroup > label { color:var(--muted); padding:.3em .65em; }
-  #voice option { padding:.3em .65em; }
-  #voice option:hover, #voice option:focus-visible { background:var(--control-hover); }
+  #voice option, #engine option { padding:.3em .65em; }
+  #voice option:hover, #voice option:focus-visible, #engine option:hover, #engine option:focus-visible { background:var(--control-hover); }
+  #engine .engine-mark { display:inline-block; width:.85em; height:.85em; margin-right:.35em; vertical-align:-.05em; }
 }
 .seg { display:inline-flex; gap:2px; }
 .seg button { border-radius:0; }
@@ -291,7 +293,7 @@ article :is(h2,h3,h4,p,li,tr).reading { background:oklch(30% .09 var(--hue));
   box-shadow:0 .25rem 1rem #26335e18;
 }
 :where([data-theme="light"], [data-theme="paper"]) kbd { background:#e9eaf2; }
-:where([data-theme="light"], [data-theme="paper"]) #voice::picker(select) { background:#f8f9fc; color:var(--fg); }
+:where([data-theme="light"], [data-theme="paper"]) :is(#voice, #engine)::picker(select) { background:#f8f9fc; color:var(--fg); }
 :where([data-theme="light"], [data-theme="paper"]) #status,
 :where([data-theme="light"], [data-theme="paper"]) .usage-source[data-stale] .usage-value,
 :where([data-theme="light"], [data-theme="paper"]) .usage-source small { color:var(--warning); }
