@@ -793,7 +793,6 @@ def render(replies):
 <label for="voice">Voice</label><select id="voice" aria-label="Voice">{voices}</select>
 <span id="voice-state" class="voice-state" role="img" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><circle class="track" cx="10" cy="10" r="8"/><circle class="arc" cx="10" cy="10" r="8"/><path class="tick" d="M6.2 10.4l2.5 2.4 5-5.2"/></svg></span></span>
 <span class="grp"><button id="refresh" title="Bring in new replies without reloading (R)">🔄<span class="btn-text"> Refresh</span></button><span id="status"></span></span>
-<span class="grp"><label for="theme">Theme</label><select id="theme" aria-label="Theme"><button><selectedcontent></selectedcontent></button><option value="system">🖥️<span class="theme-name"> System</span></option><option value="paper">📄<span class="theme-name"> Paper</span></option><option value="light">☀️<span class="theme-name"> Light</span></option><option value="orbit">🪐<span class="theme-name"> Orbit</span></option><option value="dark">🌙<span class="theme-name"> Dark</span></option></select></span>
 <span class="grp" id="settings-grp"><button id="update-btn" hidden aria-expanded="false" aria-controls="update-note">⚠️</button><button id="settings-btn" aria-expanded="false" aria-controls="settings" title="Settings">⚙<span class="btn-text"> Settings</span></button></span>
 </div>
 <div class="line setup" id="setup" hidden><span id="setupText"></span>
@@ -829,6 +828,8 @@ def render(replies):
 <label><input type="checkbox" data-setting="close_to_tray"> Close to the system tray (quit from the tray icon)</label>
 <label>Widget opacity <input type="range" min="0.4" max="1" step="0.05" data-setting="widget_opacity"> <span class="opacity-value"></span></label>
 </div>
+<h3>🎨 Theme</h3>
+<label><select id="theme" aria-label="Theme"><button><selectedcontent></selectedcontent></button><option value="system">🖥️<span class="theme-name"> System</span></option><option value="paper">📄<span class="theme-name"> Paper</span></option><option value="light">☀️<span class="theme-name"> Light</span></option><option value="orbit">🌎<span class="theme-name"> Orbit</span></option><option value="dark">🌙<span class="theme-name"> Dark</span></option></select></label>
 <h3>🌐 Voice languages</h3>
 <p class="note">The Voice menu lists these languages. Local voices download on first use.</p>
 <div class="languages"></div>
