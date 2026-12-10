@@ -483,9 +483,14 @@ def voice_options():
 
 
 def engine_options():
-    return "".join(f'<option value="{engine}"><span class="engine-name">{label}</span>'
-                   f'<span class="engine-desc">{html.escape(description)}</span></option>'
-                   for engine, (label, description) in ENGINES.items())
+    """Each option: the engine's name, its tag (hidden in the closed menu when the toolbar is
+    short of room) and its description (shown only in the open menu)."""
+    options = []
+    for engine, (label, description) in ENGINES.items():
+        name, _, tag = label.partition(" · ")
+        options.append(f'<option value="{engine}"><span class="engine-name">{name}<span class="engine-tag"> · {tag}</span></span>'
+                       f'<span class="engine-desc">{html.escape(description)}</span></option>')
+    return "".join(options)
 
 
 def usage_panel():
@@ -776,9 +781,9 @@ def render(replies):
 <span class="grp"><label for="engine">Model</label><select id="engine" aria-label="Voice model"><button><selectedcontent></selectedcontent></button>{engine_options()}</select>
 <label for="voice">Voice</label><select id="voice" aria-label="Voice">{voices}</select>
 <span id="voice-state" class="voice-state" role="img" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><circle class="track" cx="10" cy="10" r="8"/><circle class="arc" cx="10" cy="10" r="8"/><path class="tick" d="M6.2 10.4l2.5 2.4 5-5.2"/></svg></span></span>
-<span class="grp"><button id="refresh" title="Bring in new replies without reloading (R)">🔄 Refresh</button><button id="wide" title="Let the text use the full width">↔ Full width</button><span id="status"></span></span>
+<span class="grp"><button id="refresh" title="Bring in new replies without reloading (R)">🔄<span class="btn-text"> Refresh</span></button><span id="status"></span></span>
 <span class="grp"><label for="theme">Theme</label><select id="theme"><option value="system">System</option><option value="paper">Paper</option><option value="light">Light</option><option value="orbit">Orbit</option><option value="dark">Dark</option></select></span>
-<span class="grp" id="settings-grp"><button id="update-btn" hidden aria-expanded="false" aria-controls="update-note">⚠️</button><button id="settings-btn" aria-expanded="false" aria-controls="settings" title="Settings">⚙ Settings</button></span>
+<span class="grp" id="settings-grp"><button id="update-btn" hidden aria-expanded="false" aria-controls="update-note">⚠️</button><button id="settings-btn" aria-expanded="false" aria-controls="settings" title="Settings">⚙<span class="btn-text"> Settings</span></button></span>
 </div>
 <div class="line setup" id="setup" hidden><span id="setupText"></span>
 <button id="install"></button> <span class="manual" id="setupManual"></span> <span id="installMsg"></span></div>
@@ -841,7 +846,7 @@ const player = document.getElementById('player');
 const slider = document.getElementById('speed'), label = document.getElementById('speedLabel');
 const voiceSel = document.getElementById('voice'), status = document.getElementById('status');
 const list = document.getElementById('list'), refreshBtn = document.getElementById('refresh');
-const side = document.getElementById('side'), wideBtn = document.getElementById('wide');
+const side = document.getElementById('side');
 const conversations = document.getElementById('conversations'), empty = document.getElementById('empty');
 const PREFETCH = 4;  // at most this many blocks generated ahead of the one playing
 const nowBar = document.getElementById('now'), ppBtn = document.getElementById('pp');
@@ -1016,12 +1021,20 @@ new ResizeObserver(fitHints).observe(playbackLine);
 ['now', 'buffer-panel'].forEach(id => new MutationObserver(fitHints)
   .observe(document.getElementById(id), { attributes: true, childList: true, characterData: true, subtree: true }));
 
-function setWide(on) {
-  document.body.classList.toggle('wide', on); wideBtn.classList.toggle('on', on);
-  localStorage.setItem('wide', on ? '1' : '');
+localStorage.removeItem('wide');  // the old Full width button's choice
+// The toolbar keeps to one line: while it wraps, it drops words step by step (the Refresh word,
+// the model's tag, the field labels, the speed slider), and takes them back when there is room.
+const toolbar = head.querySelector('.line');
+function fitToolbar() {
+  const wraps = () => toolbar.lastElementChild.offsetTop > toolbar.firstElementChild.offsetTop + 4;
+  head.classList.remove('c1', 'c2', 'c3', 'c4');
+  for (const step of ['c1', 'c2', 'c3', 'c4']) {
+    if (!wraps()) break;
+    head.classList.add(step);
+  }
 }
-setWide(!!localStorage.getItem('wide'));
-wideBtn.onclick = () => setWide(!document.body.classList.contains('wide'));
+addEventListener('resize', fitToolbar);
+document.fonts?.ready.then(fitToolbar);
 const themeSelect = document.getElementById('theme');
 themeSelect.value = savedTheme();
 themeSelect.onchange = () => {
@@ -1086,7 +1099,7 @@ function setRate(r) {
   document.querySelectorAll('header button[data-rate]').forEach(b => b.classList.toggle('on', parseFloat(b.dataset.rate) === rate));
 }
 setRate(rate);
-showPresets(); showHints();
+showPresets(); showHints(); fitToolbar();
 slider.oninput = () => setRate(parseFloat(slider.value));
 voiceSel.onchange = () => {
   localStorage.setItem('voice', voiceSel.value);
@@ -1312,7 +1325,7 @@ buildSide();
 // Every 15 s a cheap check lights the button with how many replies are new.
 let stamps = null;
 async function refresh() {
-  refreshBtn.disabled = true; refreshBtn.textContent = '🔄 ...';
+  refreshBtn.disabled = true; refreshBtn.innerHTML = '🔄<span class="btn-text"> ...</span>';
   try {
     const doc = new DOMParser().parseFromString(await (await fetch('/', { cache: 'no-store' })).text(), 'text/html');
     const fresh = [...doc.querySelectorAll('#list > article')];
@@ -1343,7 +1356,7 @@ async function refresh() {
     stamps = (await (await fetch('/stamp', { cache: 'no-store' })).json()).stamps;
     if (!reading) status.textContent = '';
   } catch (e) { status.textContent = 'could not refresh (server stopped?)'; }
-  refreshBtn.disabled = false; refreshBtn.textContent = '🔄 Refresh'; refreshBtn.classList.remove('new');
+  refreshBtn.disabled = false; refreshBtn.innerHTML = '🔄<span class="btn-text"> Refresh</span>'; refreshBtn.classList.remove('new');
 }
 refreshBtn.onclick = refresh;
 async function check() {
@@ -1355,7 +1368,7 @@ async function check() {
     const ids = new Set([...list.querySelectorAll('article')].map(a => a.id));
     const n = changed.flatMap(app => latest[app].split(',').slice(0, -1)).filter(id => !ids.has(id)).length;
     refreshBtn.classList.toggle('new', changed.length > 0);
-    refreshBtn.textContent = n ? '🔄 ' + n + ' new' : '🔄 Refresh';
+    refreshBtn.innerHTML = n ? `🔄 ${n}<span class="btn-text"> new</span>` : '🔄<span class="btn-text"> Refresh</span>';
   } catch (e) {}
 }
 check(); setInterval(check, 15000);

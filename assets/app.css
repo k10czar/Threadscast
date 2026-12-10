@@ -27,7 +27,6 @@ body {
   color:var(--fg);
   font:clamp(17px, calc(.48vw + 10px), 30px)/1.62 "DM Sans", "Segoe UI", sans-serif;
 }
-body.wide { --maxw:100%; }
 .orbit-scene { display:none; }
 :root[data-theme="orbit"] .orbit-scene {
   display:block; position:fixed; z-index:-1; inset:0; overflow:hidden; pointer-events:none;
@@ -85,6 +84,9 @@ header button.on { background:#4a416e; border-color:#8272b9; color:#f7f4ff; }
 #voice, .settings .languages, #language-default { font-family:"Voice Flags", "DM Sans", "Segoe UI", sans-serif; }
 #engine .engine-mark { display:none; }
 #engine .engine-desc { display:none; }
+/* Short of room, the toolbar drops words (fitToolbar): c1 the Refresh and Settings words, c2 the model's tag,
+   c3 the labels, c4 the speed slider (the presets stay). */
+header.c1 .btn-text, header.c2 #engine selectedcontent .engine-tag, header.c3 .line:first-child > .grp > label, header.c4 #speed { display:none; }
 @supports (appearance: base-select) {
   #voice, #voice::picker(select), #engine, #engine::picker(select) { appearance:base-select; }
   #voice::picker(select), #engine::picker(select) { background:#252d3d; color:var(--fg); border:1px solid var(--edge); border-radius:7px; }
@@ -186,7 +188,6 @@ article { padding:clamp(.85rem, 2vw, 1.5rem); margin:0 0 1.1rem; border-radius:1
   transition:box-shadow .25s; }
 article.flash { box-shadow:0 0 0 2px var(--thread), 0 .45rem 1.6rem #05081242; }
 article > :not(.ch) { max-width:max(108ch, 63vw); }
-body.wide article > * { max-width:none; }
 article > :last-child { margin-bottom:0; }
 .ch { display:flex; align-items:center; gap:.35em .6em; flex-wrap:wrap; margin-bottom:.65em;
   padding-bottom:.65em; border-bottom:1px solid var(--edge); }
