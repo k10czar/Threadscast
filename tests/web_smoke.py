@@ -1,0 +1,94 @@
+"""Run from the project root with python -m tests.web_smoke on Windows.
+
+Use the dev task's command with a synthetic source, a throwaway Edge profile
+and no calls to real voice engines, account limits or update services.
+"""
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import threading
+from unittest.mock import patch
+
+import narrate as n
+
+
+def reply(sid, index, year):
+    return dict(sid=sid, n=index, count=2, title='Test ' + sid, project='Demo', app='codex',
+                when=f'{year}-01-01T00:00:00Z', md='Answer\n- Same\n- Same' if index == 1 else 'Answer',
+                prompts=[(0, 'Question ' * 500)],
+                prev=index > 0, next=index == 0)
+
+
+class Fixture(n.Handler):
+    visits = 0
+
+    def do_GET(self):
+        if self.path in n.STATIC_FILES:
+            return super().do_GET()
+        if self.path == '/':
+            rows = [reply('A', 1, 2024), reply('B', 0, 2023), reply('A', 0, 2022)]
+            if Fixture.visits:
+                rows = [reply('A', 2, 2099), *rows, reply('C', 0, 2021)]
+                rows[1]['count'] = 3  # Force replacement of the partially played card.
+            if Fixture.visits >= 2:
+                rows[1]['md'] += '\nNew paragraph'
+            Fixture.visits += 1
+            page = n.render(rows)
+            # Virtual time can skip animation frames in headless Edge. Drive the
+            # header visibility event explicitly and keep the real dwell timer.
+            page = page.replace('<head>', '''<head><script>
+                const NativeObserver = window.IntersectionObserver;
+                window.IntersectionObserver = class extends NativeObserver {
+                    constructor(callback, options) {
+                        super(callback, options);
+                        if (options?.threshold === .5) {
+                            const headers = new Set();
+                            this.observe = node => headers.add(node);
+                            this.disconnect = () => headers.clear();
+                            this.unobserve = node => headers.delete(node);
+                            window.showHeader = target => {
+                                if (!headers.has(target)) throw Error('Header not observed');
+                                callback([{target, intersectionRatio: 1}]);
+                            };
+                        }
+                    }
+                };
+            </script>''')
+            checks = Path('tests/web_smoke.js').read_text(encoding='utf-8')
+            page = page.replace('</body>', '<script>' + checks + '</script></body>')
+            return self._send(200, 'text/html; charset=utf-8', page.encode())
+        self._send(200, 'application/json', b'{"stamps":{},"ready":true,"keys":[],"pending":[]}')
+
+    def do_POST(self):
+        self._send(200, 'application/json', b'{}')
+
+
+def run():
+    task = next(t for t in json.loads(Path('.vscode/tasks.json').read_text())['tasks']
+                if t['label'] == 'Threadscast dev')
+    edge = Path(os.environ['ProgramFiles(x86)']) / 'Microsoft/Edge/Application/msedge.exe'
+    # Capture the server created by the task so the test can stop it in finally.
+    server = n.ThreadingHTTPServer(('127.0.0.1', 8875), Fixture)
+    with patch.object(n, 'ThreadingHTTPServer', return_value=server):
+        thread = threading.Thread(target=exec, args=(task['args'][1], {}), daemon=True)
+        thread.start()
+        try:
+            with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as profile:
+                result = subprocess.run([str(edge), '--headless', '--disable-gpu', '--no-first-run',
+                    '--disable-background-networking', '--user-data-dir=' + profile, '--dump-dom',
+                    '--virtual-time-budget=6000', 'http://127.0.0.1:8875/'],
+                    capture_output=True, timeout=55, creationflags=subprocess.CREATE_NO_WINDOW)
+                page = result.stdout.decode('utf-8', errors='replace')
+                if '<title>PASS</title>' not in page:
+                    raise AssertionError(page.partition('<title>')[2][:240] or result.stderr[-400:])
+                print('PASS navigation, prompts, playback, refresh, history and colors')
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join()
+
+
+if __name__ == '__main__':
+    run()

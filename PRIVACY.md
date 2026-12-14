@@ -8,6 +8,8 @@ Threadscast runs on your computer. It has no account, no analytics and no server
 
 ## 💾 What it keeps on this computer
 
+- **Reading history.** The browser or desktop profile remembers thread colors, seen replies and completed parts using thread identifiers, reply numbers and short fingerprints of the spoken text. No prompt or reply text is saved in this history. Clear the site's storage to reset it.
+
 - **Preferences** (theme, speed, voices, languages, shortcuts, sources, hidden threads): in the browser's storage for the page, or in the app's profile, `%LOCALAPPDATA%\Threadscast` (`settings.json` and WebView2 data). They stay until you delete them.
 - **Voice models you download**: `%LOCALAPPDATA%\Threadscast\voices`, until you delete them.
 - **Generated audio**: in memory only, at most 500 clips or 100 MB, gone when the app or the server closes.
@@ -15,6 +17,8 @@ Threadscast runs on your computer. It has no account, no analytics and no server
 - **Error log**: `%LOCALAPPDATA%\Threadscast\desktop.log`, written only when the app fails to open.
 
 ## 📤 What goes out, and to whom
+
+- **Your prompts.** Reading and buffering a reply skips the prompt. If you press play on a prompt with an online voice selected, its text goes to the same speech service as a reply.
 
 - **Microsoft Edge voices (online).** The text being read goes to Microsoft's speech service to become audio. Microsoft receives it with your IP address, under its own privacy terms. The Piper and Kokoro voices run on your computer and send nothing: use them for anything sensitive.
 - **Usage limits.** Threadscast asks the Claude Code and Codex programs already on your computer for your remaining limits. They ask Anthropic and OpenAI with your own sign-in, as they do whenever you use them. Threadscast receives only the percentages and reset times.
