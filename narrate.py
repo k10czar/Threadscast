@@ -35,7 +35,7 @@ import local_voices
 from audio_cache import AudioCache
 from usage_limits import REFRESH_SECONDS, usage_snapshot
 
-VERSION = "1.3.0"  # the app's version; packaging/build.py reads it from here
+VERSION = "1.4.0"  # the app's version; packaging/build.py reads it from here
 REPO = "k10czar/Threadscast"
 HOME = os.path.expanduser("~")
 PORT = 8765
@@ -150,11 +150,12 @@ def new_since_open():
         if not parsed:
             continue
         app = "codex" if os.sep + ".codex" + os.sep in path else "claude"
-        counts[app] += sum(1 for when, _ in parsed[2] if when > OPENED_AT)
+        counts[app] += sum(1 for turn in parsed[2] if turn[0] > OPENED_AT)
     return counts
 
 
 STATIC_FILES = {
+    "/history.js": ("assets/history.js", "text/javascript; charset=utf-8"),
     "/app.css": ("assets/app.css", "text/css; charset=utf-8"),
     "/audio-buffer.js": ("assets/audio-buffer.js", "text/javascript; charset=utf-8"),
     "/source-icons.svg": ("source-icons.svg", "image/svg+xml"),
@@ -257,14 +258,26 @@ def to_html(md):
 
 
 def turns(transcript):
-    """A session's title, folder and turns: (title, project, [(time, text), ...]), oldest first.
+    """A session's title, folder and turns: (title, project, [(time, text, prompts), ...]), oldest first.
+    Each prompt is (character offset in the assistant text, user text).
     The title is the one the panel shows (the last custom title, else the AI title)."""
-    result, texts, when = [], [], ""
+    result, texts, prompts, when = [], [], [], ""
+
+    def prompt(content):
+        if isinstance(content, str):
+            value = content.strip()
+            return "" if not value or value.startswith(("<", "# AGENTS.md", "//")) else value
+        if isinstance(content, list):
+            values = [b.get("text", "").strip() for b in content
+                      if isinstance(b, dict) and b.get("type") in ("text", "input_text")]
+            return "\n".join(v for v in values if v and not v.startswith(("<", "# AGENTS.md", "//")))
+        return ""
     custom = ai = first_prompt = project = None
 
     def flush():
         if texts:
-            result.append((when, "\n\n".join(texts)))
+            md = "\n\n".join(texts)
+            result.append((when, md, [(min(offset, len(md)), text) for offset, text in prompts]))
 
     with open(transcript, encoding="utf-8", errors="replace") as f:
         for line in f:
@@ -288,8 +301,12 @@ def turns(transcript):
                 if not is_tool_result:
                     flush()  # a real user message starts a new turn
                     texts = []
-                    if first_prompt is None and isinstance(content, str) and not content.startswith("<"):
-                        first_prompt = content.strip().splitlines()[0][:60] if content.strip() else None
+                    prompts = []
+                    value = prompt(content)
+                    if value:
+                        if first_prompt is None:
+                            first_prompt = value.splitlines()[0][:60]
+                        prompts.append((0, value))
             elif kind == "assistant" and isinstance(content, list):
                 for block in content:
                     if block.get("type") == "text" and block.get("text", "").strip():
@@ -328,12 +345,14 @@ def codex_turns(transcript):
     Returns None for threads Codex started by itself (reviews, sub-agents). Turns Codex imported
     from another agent (Codex Desktop copies Claude Code threads, stamped with the import time) are
     skipped: they are already listed from that agent's own transcript."""
-    result, texts, when, imported = [], [], "", False
+    result, texts, prompts, when, imported = [], [], [], "", False
+    pending_prompt = []
     sid = project = first_prompt = None
 
     def flush():
         if texts:
-            result.append((when, "\n\n".join(texts)))
+            md = "\n\n".join(texts)
+            result.append((when, md, [(min(offset, len(md)), text) for offset, text in prompts]))
 
     with open(transcript, encoding="utf-8", errors="replace") as f:
         for line in f:
@@ -347,25 +366,35 @@ def codex_turns(transcript):
                 if payload.get("thread_source", "user") != "user" or (isinstance(source, dict) and "subagent" in source):
                     return None
                 sid, project = payload.get("id"), payload.get("cwd")
-            elif kind == "response_item" and payload.get("role") == "user" and first_prompt is None:
-                for block in payload.get("content") or []:
-                    text = (block.get("text") or "").strip()
-                    if text and not text.startswith(("<", "# AGENTS.md")):
-                        first_prompt = text.lstrip("\\#* ").splitlines()[0][:60]
-                        break
+            elif kind == "response_item" and payload.get("role") == "user" and not imported:
+                values = [b.get("text", "").strip() for b in payload.get("content") or []
+                          if isinstance(b, dict) and b.get("type") in ("input_text", "text")]
+                value = "\n".join(v for v in values if v and not v.startswith(("<", "# AGENTS.md", "//")))
+                if value:
+                    if first_prompt is None:
+                        first_prompt = (value.lstrip("\\#* ") or value).splitlines()[0][:60]
+                    pending_prompt.append(value)
             elif kind == "event_msg" and payload.get("type") == "task_started":
                 flush()
                 texts = []
+                prompts = []
                 imported = str(payload.get("turn_id") or "").startswith("external-import")
+                if not imported:
+                    prompts.extend((0, p) for p in pending_prompt)
+                pending_prompt = []
             elif (kind == "response_item" and payload.get("type") == "message" and payload.get("role") == "assistant"
                   and not imported):
+                if pending_prompt:
+                    offset = sum(map(len, texts)) + max(0, len(texts) - 1) * 2
+                    prompts.extend((offset, p) for p in pending_prompt)
+                    pending_prompt = []
                 for block in payload.get("content") or []:
                     text = block.get("text") or ""
                     if block.get("type") == "output_text" and text.strip() and not CODEX_TOOL_RECORD.match(text.lstrip()):
                         texts.append(text)
                         when = entry.get("timestamp", when)
     flush()
-    first_reply = result[0][1].strip().lstrip("#* ").splitlines()[0][:60] if result else None
+    first_reply = (result[0][1].strip().lstrip("#* ") or "Codex thread").splitlines()[0][:60] if result else None
     title = codex_titles().get(sid) or first_prompt or first_reply or "Codex thread"
     project = os.path.basename((project or "").rstrip("\\/")) or "?"
     return title, project, result
@@ -411,9 +440,9 @@ def recent_replies():
     for path, app, (title, project, session_turns) in sessions[:RECENT_SESSIONS]:
         sid = os.path.splitext(os.path.basename(path))[0]
         for n in range(max(0, len(session_turns) - PER_SESSION), len(session_turns)):
-            when, md = session_turns[n]
+            when, md, prompts = session_turns[n]
             replies.append({"sid": sid, "n": n, "count": len(session_turns), "title": title, "app": app,
-                            "project": project, "when": when, "md": md})
+                            "project": project, "when": when, "md": md, "prompts": prompts})
     replies.sort(key=lambda r: r["when"], reverse=True)
     shown = {(r["sid"], r["n"]) for r in replies}
     for r in replies:
@@ -508,8 +537,8 @@ def usage_panel():
                 f'<div class="usage-window" data-window="{key}">'
                 f'<div class="usage-line"><span class="usage-period">{period}</span>'
                 '<span class="usage-value">...</span></div>'
-                f'<meter min="0" max="100" low="20" high="60" optimum="100"'
-                f' aria-label="{label} {period} remaining" hidden></meter>'
+                f'<div class="usage-bar" hidden><meter min="0" max="100" low="20" high="60" optimum="100"'
+                f' aria-label="{label} {period} remaining"></meter><i class="usage-pace" hidden></i></div>'
                 '<time hidden></time></div>'
             )
         sources.append(
@@ -759,20 +788,38 @@ def render(replies):
         newer = nav_button("new", "▲ next", f"{r['sid']}-{r['n'] + 1}" if r["next"] else "",
                            "Latest reply listed", "Next reply of this thread")
         revision = hashlib.sha1(json.dumps(r, sort_keys=True).encode()).hexdigest()[:16]
+        rendered = []
+        md, cursor = r["md"], 0
+        for offset, text in sorted(r.get("prompts", []), key=lambda item: item[0]):
+            offset = max(cursor, min(len(md), offset))
+            if md[cursor:offset].strip():
+                rendered.append(to_html(md[cursor:offset]))
+            preview = " ".join(text.split())
+            if len(preview) > 72:
+                preview = preview[:72].rstrip() + "…"
+            rendered.append(
+                "<div class='prompt'><button type='button' class='prompt-play' aria-label='Read prompt'>▶</button>"
+                f"<details><summary><strong>You</strong><span class='prompt-preview'>{html.escape(preview)}</span></summary>"
+                f"<div class='prompt-text' tabindex='0'>{html.escape(text)}</div></details></div>"
+            )
+            cursor = offset
+        if md[cursor:].strip():
+            rendered.append(to_html(md[cursor:]))
         items.append(
             f"<article id='{r['sid']}-{r['n']}' style='--hue:{hues[r['sid']]}' data-sid='{r['sid']}' data-revision='{revision}' "
-            f"data-title='{html.escape(r['title'], quote=True)}' "
+            f"data-when='{html.escape(r['when'], quote=True)}' data-title='{html.escape(r['title'], quote=True)}' "
             f"data-proj='{html.escape(r['project'], quote=True)}' "
             f"data-count='{r['count']}' data-n='{r['n'] + 1}' data-app='{r['app']}'>"
             f"<div class='ch'><button class='say' title='Read from the top' aria-label='Read reply'>🔊</button>"
             f"<span class='title'>{html.escape(r['title'])}</span>"
+            f"<span class='listen-progress' role='status' hidden></span>"
             f"<span class='proj source-badge'>{source_icon(r['app'])}{SOURCE_LABELS[r['app']]}</span>"
             f"<span class='proj'>{html.escape(r['project'])}</span>"
             f"<span class='pos'>reply {r['n'] + 1} of {r['count']}</span><span class='sp'></span>"
             f"<span class='when'>{html.escape(local_time(r['when']))}</span>"
             f"<button type='button' class='buffer-reply'>Buffer</button>"
             f"<span class='nav-pair'>{older}{newer}</span></div>"
-            f"{to_html(r['md'])}</article>"
+            f"{''.join(rendered)}</article>"
         )
     body = "\n".join(items)
     sources = "".join(
@@ -847,6 +894,7 @@ def render(replies):
 <div class="about"><span><b>Threadscast</b> {VERSION} · by K10czar · <a href="https://github.com/{REPO}" target="_blank" rel="noopener noreferrer">GitHub</a></span>
 <button type="button" id="privacy-btn">🔒 Privacy</button></div>
 </div>
+<script src="/history.js" data-hues='{json.dumps(HUE_ORDER)}'></script>
 <script>{SPEAKER_JS}{USAGE_JS}{SETTINGS_JS}</script>
 <script src="/audio-buffer.js"></script>
 </body></html>"""
@@ -1125,24 +1173,27 @@ checkSetup();
 
 // What gets spoken: the block's text without emoji; a table row reads its cells in order.
 function spoken(el) {
-  const text = el.tagName === 'TR' ? [...el.cells].map(c => c.innerText).join(', ') : el.innerText;
+  const text = el.tagName === 'TR' ? [...el.cells].map(c => c.textContent).join(', ') : el.textContent;
   return text.replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}\u{20E3}]/gu, '').replace(/\s+/g, ' ').trim();
 }
 function speechBlocks(article) {
-  return [...article.querySelectorAll('h2,h3,h4,p,li,tr')].filter(el => spoken(el));
+  return [...article.querySelectorAll('h2,h3,h4,p,li,tr')]
+    .filter(el => !el.closest('.prompt') && spoken(el));
 }
 // The active button shows what a click does now: pause while playing, play while paused.
 function sayIcons() {
   const icon = player.paused ? '▶' : '⏸';
-  document.querySelectorAll('.say.on').forEach(b => b.textContent = icon);
+  document.querySelectorAll('.say.on, .prompt-play.on').forEach(b => b.textContent = icon);
   ppBtn.textContent = icon;
 }
 player.onplay = sayIcons; player.onpause = sayIcons;
 function clearMarks() {
   document.querySelectorAll('.reading').forEach(e => e.classList.remove('reading'));
   document.querySelectorAll('.say.on').forEach(b => { b.classList.remove('on'); b.textContent = '🔊'; });
+  document.querySelectorAll('.prompt-play.on').forEach(b => { b.classList.remove('on'); b.textContent = '▶'; });
 }
 function releaseAudio() {
+  player.onplaying = player.onended = null;
   const url = player.getAttribute('src');
   if (!url) return;
   player.pause();
@@ -1152,12 +1203,28 @@ function releaseAudio() {
 }
 function stop() { run++; releaseAudio(); clearMarks(); status.textContent = ''; nowBar.hidden = true; nowArticle = null; }
 
-function readFrom(article, startEl) {
+function readFrom(article, startEl, prompt = false) {
   stop();
   const mine = run;
-  const blocks = speechBlocks(article);
+  const promptEl = prompt ? startEl.querySelector('.prompt-text') : null;
+  const promptText = prompt ? promptEl.textContent.replace(/\s+/g, ' ').trim() : '';
+  const promptBlocks = [];
+  if (prompt) {
+    let rest = promptText;
+    while (rest.length) {
+      let end = Math.min(rest.length, 2400);
+      if (end < rest.length) {
+        const boundary = rest.lastIndexOf(' ', end);
+        if (boundary > 1200) end = boundary;
+        else if (/[\uD800-\uDBFF]/.test(rest[end - 1])) end--;
+      }
+      promptBlocks.push(rest.slice(0, end).trim());
+      rest = rest.slice(end).trimStart();
+    }
+  }
+  const blocks = prompt ? promptBlocks : speechBlocks(article);
   let i = Math.max(0, blocks.indexOf(startEl));
-  const button = article.querySelector('.say');
+  const button = prompt ? startEl.closest('.prompt').querySelector('.prompt-play') : article.querySelector('.say');
   button.classList.add('on'); button.textContent = '⏸';
   let failures = 0;
   const next = async () => {
@@ -1166,10 +1233,16 @@ function readFrom(article, startEl) {
     document.querySelectorAll('.reading').forEach(e => e.classList.remove('reading'));
     if (i >= blocks.length) { clearMarks(); status.textContent = ''; nowBar.hidden = true; nowArticle = null; return; }
     const el = blocks[i++];
-    el.classList.add('reading'); el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    const target = prompt ? startEl : el;
+    target.classList.add('reading'); target.scrollIntoView({ block: 'center', behavior: 'smooth' });
     showNow(article, i, blocks.length);
+    if (prompt) nowBar.querySelector('.nr').textContent = 'Your prompt';
     let audio;
-    try { status.textContent = ''; audio = await audioFor(spoken(el), false, blockLabel(article, i - 1)); }
+    try {
+      status.textContent = '';
+      const text = prompt ? el : spoken(el);
+      audio = await audioFor(text, false, prompt ? 'Prompt' : blockLabel(article, i - 1));
+    }
     catch (e) {
       if (mine !== run) return;
       if (e.message === '409') {  // the voice's package or model is missing: the setup bar says how
@@ -1187,13 +1260,18 @@ function readFrom(article, startEl) {
     if (mine !== run) return;
     failures = 0;
     player.src = URL.createObjectURL(audio); player.defaultPlaybackRate = rate; player.playbackRate = rate;
-    player.onended = next;
+    if (!prompt) player.onplaying = () => { if (mine === run) replyHistory.markSeen(article); };
+    player.onended = () => {
+      if (mine !== run) return;
+      if (!prompt) replyHistory.finish(article, el);
+      return next();
+    };
     player.play().catch(() => {
       if (mine !== run) return;
       stop();
       status.textContent = 'could not play audio';
     });
-    queueAhead(mine, article, blocks, i);  // only once this block plays, so the first click is not slowed
+    if (!prompt) queueAhead(mine, article, blocks, i);  // only once this block plays, so the first click is not slowed
   };
   next();
 }
@@ -1211,6 +1289,16 @@ function bindNav(root) {
   });
 }
 function bind(root) {
+  root.querySelectorAll('.prompt').forEach(prompt => {
+    const button = prompt.querySelector('.prompt-play');
+    if (button) button.onclick = e => {
+      e.stopPropagation();
+      if (button.classList.contains('on')) {
+        if (!player.getAttribute('src')) stop();
+        else if (player.paused) player.play(); else player.pause();
+      } else readFrom(prompt.closest('article'), prompt, true);
+    };
+  });
   root.querySelectorAll('.buffer-reply').forEach(button => button.onclick = () => {
     const article = button.closest('article');
     bufferReplies([article], article.dataset.title + ' · reply ' + article.dataset.n);
@@ -1236,6 +1324,7 @@ const EYE = '<svg viewBox="0 0 24 24" width="1.1em" height="1.1em" fill="none" s
 const EYE_OFF = EYE + '<path d="M3 3l18 18"/></svg>', EYE_ON = EYE + '</svg>';
 // The conversation under the reading zone (upper part of the viewport) gets .cur in the sidebar.
 let curSid = null;
+let selectedSid = null;
 const seen = new IntersectionObserver(entries => {
   entries.forEach(en => { if (en.isIntersecting) curSid = en.target.dataset.sid; });
   markCur();
@@ -1245,6 +1334,9 @@ function markCur() {
   conversations.querySelectorAll('.ci').forEach(it => {
     const on = it.dataset.sid === curSid;
     it.classList.toggle('cur', on);
+    const selected = it.dataset.sid === selectedSid;
+    it.classList.toggle('selected', selected);
+    it.setAttribute('aria-pressed', String(selected));
     if (on) {  // keep it inside the sidebar's own scroll, without moving the page
       const item = it.getBoundingClientRect();
       if (item.top < viewport.top) conversations.scrollTop += item.top - viewport.top;
@@ -1255,6 +1347,7 @@ function markCur() {
   });
 }
 function buildSide() {
+  replyHistory.sync(list);
   const groups = new Map();
   seen.disconnect();
   let hasVisibleReply = false;
@@ -1276,6 +1369,7 @@ function buildSide() {
   empty.hidden = hasVisibleReply;
   empty.textContent = sourceButtons.every(b => hiddenSources.has(b.dataset.source))
     ? 'Select a source to show replies.' : 'No replies to show.';
+  if (!groups.has(selectedSid) || hidden.has(selectedSid)) selectedSid = null;
   conversations.innerHTML = `<div class="head">${groups.size} threads · click to cycle through replies</div>`;
   groups.forEach((g, sid) => {
     const item = document.createElement('div');
@@ -1299,7 +1393,11 @@ function buildSide() {
     project.append(icon, g.proj);
     item.onclick = () => {
       if (hidden.has(sid)) return;
-      const i = (cycle[sid] || 0) % g.cards.length;
+      const switching = selectedSid !== sid;
+      selectedSid = sid;
+      curSid = sid;
+      markCur();
+      const i = switching ? 0 : (cycle[sid] || 0) % g.cards.length;
       cycle[sid] = i + 1;
       goTo(g.cards[i]);
       item.querySelector('.n').textContent = `${i + 1}/${g.cards.length}`;
@@ -1319,6 +1417,7 @@ function buildSide() {
     conversations.append(item);
   });
   markCur();
+  replyHistory.decorate(conversations);
   document.dispatchEvent(new Event('replies-updated'));
 }
 sourceButtons.forEach(button => {
@@ -1353,8 +1452,6 @@ async function refresh() {
         prev ? prev.after(card) : list.prepend(card);
         bind(card);
       } else {
-        // Hues are assigned across the shown sessions, so a new session can shift them: follow the server.
-        old.style.setProperty('--hue', card.style.getPropertyValue('--hue'));
         if (old !== reading && old.dataset.revision !== card.dataset.revision) {
           old.replaceWith(card); bind(card);
         } else if (old === reading) {
@@ -1398,7 +1495,8 @@ function topCard() {
 document.addEventListener('keydown', e => {
   const tag = e.target.tagName;
   if (e.key === 'Escape' && hotkeys.stop === 'Escape') stop();
-  if (e.ctrlKey || e.metaKey || e.altKey || tag === 'INPUT' || tag === 'SELECT') return;
+  if (e.ctrlKey || e.metaKey || e.altKey || tag === 'INPUT' || tag === 'SELECT' ||
+      ([' ', 'Enter'].includes(e.key) && e.target.closest('summary, button, .ci'))) return;
   const key = e.key === '=' && hotkeys.faster === '+' ? '+' : e.key;  // + without Shift
   const preset = presets.find(p => p.key === key);
   if (preset) return setRate(preset.rate);
@@ -1441,7 +1539,9 @@ function showUsage() {
       const key = row.dataset.window;
       const sample = data?.windows[key];
       const value = row.querySelector('.usage-value');
-      const meter = row.querySelector('meter');
+      const bar = row.querySelector('.usage-bar');
+      const meter = bar.querySelector('meter');
+      const pace = bar.querySelector('.usage-pace');
       const reset = row.querySelector('time');
       const expired = sample?.resetsAt && sample.resetsAt * 1000 <= Date.now();
       const available = !!sample && !expired;
@@ -1449,11 +1549,18 @@ function showUsage() {
       period.textContent = key === 'weekly' ? 'Weekly' : !sample ? 'Short' :
         sample.minutes % 60 === 0 ? sample.minutes / 60 + ' h' : sample.minutes + ' min';
       value.textContent = available ? usagePercent.format(sample.remaining) + '%' : '\u2014';
-      meter.hidden = !available;
+      bar.hidden = !available;
       if (available) {
+        // Share of the window still ahead: usage left beyond this mark lasts until the reset at the average pace.
+        const timeLeft = sample.resetsAt && sample.minutes
+          ? Math.min(100, (sample.resetsAt * 1000 - Date.now()) / (sample.minutes * 600)) : null;
+        pace.hidden = timeLeft === null;
+        pace.style.left = (timeLeft ?? 0) + '%';
+        const left = timeLeft === null ? '' : Math.round(timeLeft) + '% of the time left';
+        bar.title = left && usagePercent.format(sample.remaining) + '% of the usage left, ' + left;
         meter.value = sample.remaining;
         const provider = source.querySelector('h3').textContent.trim();
-        meter.setAttribute('aria-label', provider + ' ' + period.textContent + ' remaining');
+        meter.setAttribute('aria-label', provider + ' ' + period.textContent + ' remaining' + (left && ', ' + left));
       }
       reset.hidden = false;
       reset.removeAttribute('datetime');
@@ -1612,7 +1719,8 @@ class Handler(BaseHTTPRequestHandler):
             for app in SOURCE_LABELS:
                 cards = [r for r in replies if r["app"] == app]
                 ids = ",".join(f"{r['sid']}-{r['n']}" for r in cards)
-                digest = hashlib.sha1("".join(r["md"] for r in cards).encode("utf-8")).hexdigest()[:8]
+                content = [(r["md"], r["prompts"]) for r in cards]
+                digest = hashlib.sha1(json.dumps(content, ensure_ascii=False).encode()).hexdigest()[:8]
                 stamps[app] = ids + "," + digest
             return self._send(200, "application/json", json.dumps({"stamps": stamps}).encode())
         self._send(200, "text/html; charset=utf-8", render(recent_replies()).encode("utf-8"))

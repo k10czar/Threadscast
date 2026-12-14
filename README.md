@@ -10,8 +10,10 @@ Threadscast gives Claude Code and Codex a shared read-aloud page: each conversat
 
 - 💬 **All your threads in one page.** The 15 most recently answered threads, with their latest 10 replies each, newest first, as cards in each thread's own color, with its title (the same as the panel's tab), project, and *reply N of M*. Each thread and reply shows its source icon.
 - 🔎 **Sources.** Use the Claude and Codex buttons at the top of the sidebar to show or hide their replies. Both are on by default, and the browser remembers your choices.
-- 📊 **Usage remaining.** Compare the short and weekly account limits for Claude and Codex, with reset times in your local time zone. The app reads limits through the signed-in CLIs every two minutes while the page is open.
-- 🧭 **Navigation.** *▼ previous / ▲ next* buttons jump within a thread. A sidebar lists the threads: a click cycles through one thread's replies, and the eye hides it.
+- 📊 **Usage remaining.** Compare the short and weekly account limits for Claude and Codex, with reset times in your local time zone. The mark on each bar shows how much time is left before the reset: a bar that reaches past it means your usage will last at the current average pace. The app reads limits through the signed-in CLIs every two minutes while the page is open.
+- 🧭 **Navigation.** Select a thread to jump to its newest reply. Click it again to cycle through older replies. The selected thread has an outline, and each thread keeps its color across refreshes. The eye hides a thread.
+- 🔵 **New and played replies.** After your first visit, a blue dot marks new replies until you view their headers or start listening. Each part fades when its audio finishes, in any voice or language. The counter beside the title shows completed parts. A check mark replaces it when every part has finished. The sidebar shows a check mark once all listed replies with audio are complete.
+- 💬 **Your prompts.** Expand a one-line preview to see your request or a follow-up in context. Press its play button to hear just that prompt. Reading or buffering replies skips prompts.
 - 🎨 **Same look as the panel.** Emoji, colored words (the `$\color{...}{...}$` LaTeX the panel renders), bold, code and tables are kept. The voice skips the emoji.
 - 🌍 **Themes.** System follows your device appearance, using the warm Paper theme for light mode and Orbit for dark mode. Choose Paper, Light, Orbit, or Dark in ⚙ Settings → Theme to save a manual preference. Orbit shifts a softened view of Earth and changes the color of the sky as you scroll.
 - 🔊 **Narration.** 🔊 reads a reply from the top, and a click on any paragraph starts reading there. The block being read is highlighted, and a bar under the toolbar shows a play/pause button, the thread, *reply N of M* and *part N of M*. Space pauses and Esc stops.
@@ -93,7 +95,7 @@ The keys below are the defaults: ⚙ Settings → *Shortcuts* changes any of the
 | l | read the card at the top |
 | + / - | speed |
 | R or 🔄 | bring in new replies |
-| sidebar click | cycle through a thread's replies |
+| sidebar click | switch to the newest reply, then cycle within that thread |
 | 👁 | hide or show a thread |
 
 ## 🗑️ Uninstall
