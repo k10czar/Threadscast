@@ -1,5 +1,5 @@
 #ifndef AppVersion
-  #define AppVersion "1.4.0"
+  #define AppVersion "1.5.0"
 #endif
 #ifndef WebViewBootstrapper
   #error "Set WebViewBootstrapper to the signed Microsoft bootstrapper."
@@ -22,7 +22,7 @@ AppMutex=Local\{#AppId}
 UninstallDisplayIcon={app}\{#AppName}.exe
 SetupIconFile=app.ico
 OutputDir=..\dist
-OutputBaseFilename=Threadscast-Setup-x64
+OutputBaseFilename=Threadscast-Setup-{#AppVersion}-x64
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
