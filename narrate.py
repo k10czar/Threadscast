@@ -35,7 +35,7 @@ import local_voices
 from audio_cache import AudioCache
 from usage_limits import REFRESH_SECONDS, usage_snapshot
 
-VERSION = "1.4.0"  # the app's version; packaging/build.py reads it from here
+VERSION = "1.5.0"  # the app's version; packaging/build.py reads it from here
 REPO = "k10czar/Threadscast"
 HOME = os.path.expanduser("~")
 PORT = 8765
@@ -451,6 +451,79 @@ def recent_replies():
     return replies
 
 
+BUSY_CACHE = {}  # path -> (mtime, whether its last turn is still open)
+ACTIVITY_TAIL = 256 * 1024  # bytes read from the end of a transcript to find its last turn's state
+QUIET_SECONDS = 180  # an open turn with no writes for this long is waiting (a permission prompt, a long command)
+STALE_SECONDS = 30 * 60  # past this an open turn is taken as abandoned (the app was closed mid-turn)
+
+
+def turn_open(path, app):
+    """Whether the session's last turn has not finished: Claude Code's last message is a prompt,
+    a tool result or a reply that asked for a tool; Codex has a task_started with no task_complete
+    or turn_aborted after it. Reads the end of the file, or all of it when the end says nothing."""
+    def scan(lines):
+        state = None
+        for line in lines:
+            try:
+                entry = json.loads(line)
+            except ValueError:
+                continue
+            kind = entry.get("type")
+            if app == "codex":
+                event = (entry.get("payload") or {}).get("type") if kind == "event_msg" else None
+                if event == "task_started":
+                    state = True
+                elif event in ("task_complete", "turn_aborted"):
+                    state = False
+                continue
+            message = entry.get("message") or {}
+            content = message.get("content")
+            if kind == "assistant":
+                state = message.get("stop_reason") == "tool_use"
+            elif kind == "user" and not entry.get("isMeta"):
+                if isinstance(content, list) and content and all(
+                        isinstance(b, dict) and b.get("type") == "tool_result" for b in content):
+                    state = True
+                else:
+                    texts = [content] if isinstance(content, str) else [
+                        b.get("text", "") for b in content or [] if isinstance(b, dict) and b.get("type") == "text"]
+                    text = "\n".join(texts).strip()
+                    if text.startswith("[Request interrupted"):
+                        state = False
+                    elif text and not text.startswith("<"):  # local commands (<command-name>...) get no reply
+                        state = True
+        return state
+
+    with open(path, "rb") as f:
+        size = f.seek(0, os.SEEK_END)
+        f.seek(max(0, size - ACTIVITY_TAIL))
+        tail = f.read().decode("utf-8", errors="replace").splitlines()
+        state = scan(tail[1:] if size > ACTIVITY_TAIL else tail)
+        if state is None and size > ACTIVITY_TAIL:
+            f.seek(0)
+            state = scan(f.read().decode("utf-8", errors="replace").splitlines())
+    return bool(state)
+
+
+def activity():
+    """sid -> "working" (an open turn written to lately) or "waiting" (an open turn gone quiet),
+    for the recently written sessions; finished and abandoned ones are left out."""
+    now, states = time.time(), {}
+    for path, app in transcripts():
+        try:
+            mtime = os.path.getmtime(path)
+            cached = BUSY_CACHE.get(path)
+            if not cached or cached[0] != mtime:
+                cached = (mtime, turn_open(path, app))
+                BUSY_CACHE[path] = cached
+        except OSError:
+            continue
+        age = now - mtime
+        if cached[1] and age < STALE_SECONDS:
+            states[os.path.splitext(os.path.basename(path))[0]] = "working" if age < QUIET_SECONDS else "waiting"
+    return states
+
+
 # Twelve hues, listed in the order they are handed out: each next one is as far as possible
 # from those already taken (60 degrees apart for the first six, then the gaps between them),
 # so a few conversations get clearly different colors. Painted in OKLCH, equally bright.
@@ -745,6 +818,7 @@ def render_usage_widget():
   <button type="button" id="hide-widget" aria-label="Hide widget" title="Hide widget" disabled>&times;</button>
 </div>
 {usage_panel()}
+<p class="widget-activity" id="widget-activity" role="status"><span class="live" hidden></span><span class="text">All idle</span></p>
 <p class="widget-new" id="widget-new">New replies since opened: <b>0</b></p>
 </div>
 <script>{USAGE_JS}
@@ -759,6 +833,21 @@ async function checkNew() {{
   }} catch (e) {{}}
 }}
 checkNew(); setInterval(checkNew, 15000);
+// Threads still answering, like the dots in the app's sidebar: green while any runs, amber when only quiet ones are open.
+const activityLine = document.getElementById('widget-activity');
+async function checkActivity() {{
+  try {{
+    const states = Object.values(await (await fetch('/activity', {{ cache: 'no-store' }})).json());
+    const working = states.filter(s => s === 'working').length, waiting = states.length - working;
+    const dot = activityLine.querySelector('.live');
+    dot.hidden = !states.length;
+    dot.dataset.state = working ? 'working' : waiting ? 'waiting' : '';
+    activityLine.querySelector('.text').textContent = states.length
+      ? [working && `${{working}} running`, waiting && `${{waiting}} waiting`].filter(Boolean).join(' · ')
+      : 'All idle';
+  }} catch (e) {{}}
+}}
+checkActivity(); setInterval(checkActivity, 5000);
 addEventListener('pywebviewready', () => {{
   const open = document.getElementById('open-app');
   const hide = document.getElementById('hide-widget');
@@ -1370,7 +1459,8 @@ function buildSide() {
   empty.textContent = sourceButtons.every(b => hiddenSources.has(b.dataset.source))
     ? 'Select a source to show replies.' : 'No replies to show.';
   if (!groups.has(selectedSid) || hidden.has(selectedSid)) selectedSid = null;
-  conversations.innerHTML = `<div class="head">${groups.size} threads · click to cycle through replies</div>`;
+  conversations.innerHTML = `<div class="head">${groups.size} threads · click to cycle through replies`
+    + '<span class="activity-summary" role="status"></span></div>';
   groups.forEach((g, sid) => {
     const item = document.createElement('div');
     item.className = 'ci' + (hidden.has(sid) ? ' off' : '');
@@ -1380,6 +1470,7 @@ function buildSide() {
     const pos = cycle[sid] ? `${cycle[sid]}/${g.cards.length}` : `${g.cards.length}`;
     item.innerHTML = `<svg class="watermark" aria-hidden="true"><use href="/source-icons.svg#${g.app}"></use></svg>`
       + `<span class="t"><span class="tt"></span><span class="p"></span></span>`
+      + '<span class="live" role="img" hidden></span>'
       + `<span class="n" title="replies on the page (of ${g.total} in the thread)">${pos}</span>`
       + '<button type="button" class="buffer-group" aria-label="Buffer shown replies" disabled>↓</button>'
       + `<button class="eye" aria-label="${hidden.has(sid) ? 'Show thread' : 'Hide thread'}" aria-pressed="${hidden.has(sid)}"`
@@ -1418,8 +1509,55 @@ function buildSide() {
   });
   markCur();
   replyHistory.decorate(conversations);
+  showActivity();
   document.dispatchEvent(new Event('replies-updated'));
 }
+
+// Which threads are still answering: a dot on each thread (green while its transcript is being
+// written, amber when its turn is open but quiet, e.g. a permission prompt) and a summary above.
+const ACTIVITY_LABELS = { working: 'Running', waiting: 'Turn open, quiet for a few minutes (a permission prompt or a long command?)' };
+let latestActivity = {};
+function showActivity() {
+  let working = 0, waiting = 0;
+  for (const state of Object.values(latestActivity)) state === 'working' ? working++ : waiting++;
+  conversations.querySelectorAll('.ci').forEach(item => {
+    const state = latestActivity[item.dataset.sid], dot = item.querySelector('.live');
+    dot.hidden = !state;
+    dot.dataset.state = state || '';
+    dot.title = state ? ACTIVITY_LABELS[state] : '';
+    dot.setAttribute('aria-label', dot.title);
+  });
+  // The same dot on the thread's newest reply card, the one still being written.
+  const newest = new Map();
+  list.querySelectorAll(':scope > article').forEach(card => {
+    if (!newest.has(card.dataset.sid)) newest.set(card.dataset.sid, card);
+  });
+  list.querySelectorAll(':scope > article > .live').forEach(dot => {
+    if (newest.get(dot.parentElement.dataset.sid) !== dot.parentElement || !latestActivity[dot.parentElement.dataset.sid]) dot.remove();
+  });
+  newest.forEach((card, sid) => {
+    const state = latestActivity[sid];
+    if (!state) return;
+    let dot = card.querySelector(':scope > .live');
+    if (!dot) { dot = document.createElement('span'); dot.className = 'live'; dot.setAttribute('role', 'img'); card.prepend(dot); }
+    dot.dataset.state = state;
+    dot.title = ACTIVITY_LABELS[state];
+    dot.setAttribute('aria-label', dot.title);
+  });
+  const summary = conversations.querySelector('.activity-summary');
+  if (summary) summary.textContent = working || waiting
+    ? [working && `${working} running`, waiting && `${waiting} waiting`].filter(Boolean).join(' · ')
+    : 'All idle';
+}
+async function checkActivity() {
+  try {
+    latestActivity = await (await fetch('/activity', { cache: 'no-store' })).json();
+    showActivity();
+  } catch (e) {}
+}
+checkActivity();
+setInterval(() => { if (!document.hidden) checkActivity(); }, 5000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkActivity(); });
 sourceButtons.forEach(button => {
   const app = button.dataset.source;
   const update = () => button.setAttribute('aria-pressed', String(!hiddenSources.has(app)));
@@ -1528,6 +1666,11 @@ const resetFormat = new Intl.DateTimeFormat(undefined, {
 });
 let latestUsage = {};
 
+function timeUntil(ms) {
+  const minutes = Math.max(1, Math.ceil(ms / 60000)), hours = Math.floor(minutes / 60);
+  return [hours && hours + ' h', minutes % 60 && minutes % 60 + ' min'].filter(Boolean).join(' ');
+}
+
 function showUsage() {
   for (const source of usageSources) {
     const data = latestUsage[source.dataset.usageSource];
@@ -1564,12 +1707,15 @@ function showUsage() {
       }
       reset.hidden = false;
       reset.removeAttribute('datetime');
+      reset.title = '';
       if (expired) {
         reset.textContent = 'Awaiting update';
       } else if (available && sample.resetsAt) {
         const at = new Date(sample.resetsAt * 1000);
         reset.dateTime = at.toISOString();
-        reset.textContent = 'Resets ' + resetFormat.format(at);
+        // The short window reads better as a countdown; the exact time stays in the tooltip.
+        reset.textContent = key === 'weekly' ? 'Resets ' + resetFormat.format(at) : 'Resets in ' + timeUntil(at - Date.now());
+        reset.title = resetFormat.format(at);
       } else {
         reset.textContent = available ? 'Reset unavailable' : 'Unavailable';
       }
@@ -1700,6 +1846,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, "application/json", json.dumps(setup).encode())
         if self.path == "/ping":
             return self._send(200, "text/plain", b"narrate")
+        if self.path == "/activity":
+            return self._send(200, "application/json", json.dumps(activity()).encode())
         if self.path == "/new-replies":
             return self._send(200, "application/json", json.dumps(new_since_open()).encode())
         if self.path == "/usage":

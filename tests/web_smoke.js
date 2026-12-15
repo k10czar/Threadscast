@@ -5,6 +5,11 @@
   const color = sid => row(sid).style.getPropertyValue('--hue');
   const a = color('A'), b = color('B');
   check(a && b && a !== b && !document.querySelector('.unseen'), 'initial history');
+  await checkActivity();
+  const dot = sid => row(sid).querySelector('.live');
+  check(dot('A').dataset.state === 'working' && dot('B').dataset.state === 'waiting' && !dot('A').hidden
+        && card('A-1').querySelector(':scope > .live') && !card('A-0').querySelector('.live')
+        && document.querySelector('.activity-summary').textContent.includes('1 running · 1 waiting'), 'activity');
   for (const id of ['A-1', 'A-0', 'B-0', 'A-1']) {
     row(id[0]).click();
     check(navCard.id === id && row(id[0]).matches('.selected'), 'navigation ' + id);

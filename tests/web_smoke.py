@@ -59,6 +59,8 @@ class Fixture(n.Handler):
             checks = Path('tests/web_smoke.js').read_text(encoding='utf-8')
             page = page.replace('</body>', '<script>' + checks + '</script></body>')
             return self._send(200, 'text/html; charset=utf-8', page.encode())
+        if self.path == '/activity':
+            return self._send(200, 'application/json', b'{"A":"working","B":"waiting"}')
         self._send(200, 'application/json', b'{"stamps":{},"ready":true,"keys":[],"pending":[]}')
 
     def do_POST(self):
