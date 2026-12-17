@@ -107,7 +107,7 @@ class DesktopHandler(Handler):
         self.end_headers()
 
     def do_POST(self):
-        if (self.path not in ("/tts", "/settings", "/install", "/preload") or self.headers.get("Origin") != ORIGIN
+        if (self.path not in ("/tts", "/settings", "/install", "/preload", "/docs") or self.headers.get("Origin") != ORIGIN
                 or self.headers.get("Host") != f"{HOST}:{PORT}" or not self.authenticated()):
             return self.send_error(404)
         if self.path == "/settings":
@@ -319,6 +319,15 @@ def run_window():
                                           width=350, height=300, hidden=True, frameless=True,
                                           resizable=False, easy_drag=False, on_top=True,
                                           background_color="#0b0f19")
+
+            def pick_docs():
+                """Markdown files picked in Windows' open dialog, for Docs (+ in the sidebar)."""
+                dialog = getattr(getattr(webview, "FileDialog", None), "OPEN", None) or webview.OPEN_DIALOG
+                chosen = main_window.create_file_dialog(dialog, allow_multiple=True,
+                                                        file_types=("Markdown (*.md;*.markdown)", "All files (*.*)"))
+                return list(chosen or [])
+
+            main_window.expose(pick_docs)
             connect_windows(main_window, widget)
             webview.start(gui="edgechromium", private_mode=False,
                           storage_path=str(PROFILE / "WebView2"),
