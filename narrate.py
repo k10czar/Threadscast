@@ -145,7 +145,7 @@ OPENED_AT = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "
 def new_since_open():
     """Replies written after this server started, per source, across the cached sessions."""
     recent_replies()  # refreshes SESSION_CACHE for the recently written transcripts
-    counts = {app: 0 for app in SOURCE_LABELS}
+    counts = {app: 0 for app in CHAT_SOURCES}
     for path, (_, parsed) in list(SESSION_CACHE.items()):
         if not parsed:
             continue
@@ -400,7 +400,138 @@ def codex_turns(transcript):
     return title, project, result
 
 
-SOURCE_LABELS = {"claude": "Claude", "codex": "Codex"}
+SOURCE_LABELS = {"claude": "Claude", "codex": "Codex", "md": "Docs"}
+CHAT_SOURCES = ("claude", "codex")
+
+
+# Docs: Markdown files the user adds from the sidebar. Each file is a thread and each of its
+# sections (split at the top heading level below the document's title) is a reply, so it is read
+# and narrated like the agents' replies. The list of files lives in docs.json; the files are only read.
+DOCS_FILE = os.path.join(os.environ.get("LOCALAPPDATA", HOME), "Threadscast", "docs.json")
+DOC_SUFFIXES = (".md", ".markdown")
+DOC_MAX_BYTES = 1024 * 1024
+DOCS_LOCK = threading.Lock()
+DOC_CACHE = {}  # path -> ((mtime, size), parsed)
+HEADING = re.compile(r" {0,3}(#{1,6})[ \t]+\S")
+FENCE = re.compile(r" {0,3}(```|~~~)")
+
+
+def doc_sid(path):
+    return "md-" + hashlib.sha1(os.path.normcase(os.path.abspath(path)).encode("utf-8")).hexdigest()[:12]
+
+
+def doc_paths():
+    """The Markdown files added to the sidebar, in the order they were added."""
+    try:
+        with open(DOCS_FILE, encoding="utf-8") as f:
+            paths = json.load(f)
+    except (OSError, ValueError):
+        return []
+    return [p for p in paths if isinstance(p, str)] if isinstance(paths, list) else []
+
+
+def save_doc_paths(paths):
+    os.makedirs(os.path.dirname(DOCS_FILE), exist_ok=True)
+    tmp = DOCS_FILE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(paths, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, DOCS_FILE)
+
+
+def add_doc(path):
+    """Adds a Markdown file to Docs. Returns (sid, "") or ("", the reason it was refused)."""
+    path = str(path or "").strip().strip("\"'").strip()
+    if not path:
+        return "", "No file given."
+    path = os.path.abspath(os.path.expanduser(path))
+    if not path.lower().endswith(DOC_SUFFIXES):
+        return "", "Pick a .md or .markdown file."
+    if not os.path.isfile(path):
+        return "", "File not found: " + path
+    if os.path.getsize(path) > DOC_MAX_BYTES:
+        return "", "The file is larger than 1 MB."
+    sid = doc_sid(path)
+    with DOCS_LOCK:
+        paths = doc_paths()
+        if sid not in {doc_sid(p) for p in paths}:
+            save_doc_paths(paths + [path])
+    return sid, ""
+
+
+def remove_doc(sid):
+    """Takes a file out of Docs (the file itself is left alone)."""
+    with DOCS_LOCK:
+        paths = doc_paths()
+        kept = [p for p in paths if doc_sid(p) != sid]
+        if len(kept) != len(paths):
+            save_doc_paths(kept)
+
+
+def md_sections(text):
+    """(title or None, [section markdown, ...]) of a Markdown text. A lone level-1 heading is the
+    title; the text is split at the highest heading level left, and what comes before the first
+    such heading is a section of its own. Headings inside code fences and front matter are ignored."""
+    lines = text.splitlines()
+    if lines and lines[0].strip() == "---":  # YAML front matter
+        end = next((i for i in range(1, len(lines)) if lines[i].strip() in ("---", "...")), None)
+        if end is not None:
+            lines = lines[end + 1:]
+    heads, fence = [], None
+    for i, line in enumerate(lines):
+        m = FENCE.match(line)
+        if m:
+            fence = None if fence == m.group(1) else fence or m.group(1)
+            continue
+        if fence:
+            continue
+        m = HEADING.match(line)
+        if m:
+            heads.append((i, len(m.group(1))))
+    title = None
+    level_one = [i for i, level in heads if level == 1]
+    if len(level_one) == 1:
+        title = re.sub(r"\s#+\s*$", "", lines[level_one[0]].strip().lstrip("#").strip()) or None
+        if not "".join(lines[:level_one[0]]).strip():  # the title opens the document: drop its line
+            lines[level_one[0]] = ""
+        heads = [h for h in heads if h[0] != level_one[0]]
+    level = min((lvl for _, lvl in heads), default=None)
+    cuts = [i for i, lvl in heads if lvl == level]
+    bounds = [0] + cuts + [len(lines)]
+    sections = ["\n".join(lines[a:b]).strip("\n") for a, b in zip(bounds, bounds[1:])]
+    return title, [s for s in sections if s.strip()]
+
+
+def md_turns(path):
+    """A Markdown file as (title, project, turns), like turns(): one turn per section, all stamped
+    with the file's modification time, so they keep the document's order."""
+    with open(path, encoding="utf-8", errors="replace") as f:
+        text = f.read(DOC_MAX_BYTES)
+    title, sections = md_sections(text)
+    when = datetime.fromtimestamp(os.path.getmtime(path), timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
+    title = title or os.path.splitext(os.path.basename(path))[0]
+    project = os.path.basename(os.path.dirname(path)) or "?"
+    return title, project, [(when, section, []) for section in sections]
+
+
+def doc_replies():
+    """Every section of every file in Docs, as replies. Missing files are skipped."""
+    replies = []
+    for path in doc_paths():
+        try:
+            stat = os.stat(path)
+            key = (stat.st_mtime, stat.st_size)
+            cached = DOC_CACHE.get(path)
+            if not cached or cached[0] != key:
+                cached = (key, md_turns(path))
+                DOC_CACHE[path] = cached
+        except OSError:
+            continue
+        title, project, sections = cached[1]
+        sid = doc_sid(path)
+        for n, (when, md, prompts) in enumerate(sections):
+            replies.append({"sid": sid, "n": n, "count": len(sections), "title": title, "app": "md",
+                            "project": project, "when": when, "md": md, "prompts": prompts})
+    return replies
 
 
 SESSION_CACHE = {}  # path -> (mtime, parsed)
@@ -443,6 +574,7 @@ def recent_replies():
             when, md, prompts = session_turns[n]
             replies.append({"sid": sid, "n": n, "count": len(session_turns), "title": title, "app": app,
                             "project": project, "when": when, "md": md, "prompts": prompts})
+    replies += doc_replies()  # outside the thread limit, so busy conversations never push a document out
     replies.sort(key=lambda r: r["when"], reverse=True)
     shown = {(r["sid"], r["n"]) for r in replies}
     for r in replies:
@@ -904,7 +1036,7 @@ def render(replies):
             f"<span class='listen-progress' role='status' hidden></span>"
             f"<span class='proj source-badge'>{source_icon(r['app'])}{SOURCE_LABELS[r['app']]}</span>"
             f"<span class='proj'>{html.escape(r['project'])}</span>"
-            f"<span class='pos'>reply {r['n'] + 1} of {r['count']}</span><span class='sp'></span>"
+            f"<span class='pos'>{'section' if r['app'] == 'md' else 'reply'} {r['n'] + 1} of {r['count']}</span><span class='sp'></span>"
             f"<span class='when'>{html.escape(local_time(r['when']))}</span>"
             f"<button type='button' class='buffer-reply'>Buffer</button>"
             f"<span class='nav-pair'>{older}{newer}</span></div>"
@@ -915,6 +1047,8 @@ def render(replies):
         f'<button type="button" data-source="{app}" aria-pressed="true">{source_icon(app)}{label}</button>'
         for app, label in SOURCE_LABELS.items()
     )
+    sources += ('<button type="button" id="add-doc" title="Add a Markdown (.md) file to Docs"'
+                ' aria-label="Add a document to Docs">+</button>')
     voices = voice_options()
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1019,7 +1153,7 @@ function showNow(article, i, total) {
   nowBar.hidden = false;
   nowBar.style.setProperty('--hue', article.style.getPropertyValue('--hue'));
   nowBar.querySelector('.nt').textContent = article.dataset.title;
-  nowBar.querySelector('.nr').textContent = `reply ${article.dataset.n} of ${article.dataset.count}`;
+  nowBar.querySelector('.nr').textContent = `${article.dataset.app === 'md' ? 'section' : 'reply'} ${article.dataset.n} of ${article.dataset.count}`;
   nowBar.querySelector('.nb').textContent = `part ${i} of ${total}`;
 }
 nowBar.querySelector('.nt').onclick = () => nowArticle && goTo(document.querySelector('.reading') || nowArticle);
@@ -1473,6 +1607,8 @@ function buildSide() {
       + '<span class="live" role="img" hidden></span>'
       + `<span class="n" title="replies on the page (of ${g.total} in the thread)">${pos}</span>`
       + '<button type="button" class="buffer-group" aria-label="Buffer shown replies" disabled>↓</button>'
+      + (g.app === 'md' ? '<button type="button" class="remove-doc" aria-label="Remove from Docs"'
+        + ' title="Remove from Docs (the file is not changed)">−</button>' : '')
       + `<button class="eye" aria-label="${hidden.has(sid) ? 'Show thread' : 'Hide thread'}" aria-pressed="${hidden.has(sid)}"`
       + ` title="Hide or show this thread">${hidden.has(sid) ? EYE_OFF : EYE_ON}</button>`;
     item.querySelector('.tt').textContent = g.title;
@@ -1499,6 +1635,10 @@ function buildSide() {
       e.stopPropagation();
       bufferReplies(g.cards.filter(card => !card.classList.contains('hid')), g.title);
     };
+    item.querySelector('.remove-doc')?.addEventListener('click', async e => {
+      e.stopPropagation();
+      if (await postDocs({ remove: sid })) await refresh();
+    });
     item.querySelector('.eye').onclick = e => {
       e.stopPropagation();
       hidden.has(sid) ? hidden.delete(sid) : hidden.add(sid);
@@ -1570,6 +1710,31 @@ sourceButtons.forEach(button => {
     check();
   };
 });
+// Docs: + adds Markdown files (the app's file dialog, or a path typed in the browser,
+// which cannot hand a file's path to the page); − on a document's row takes it out.
+async function postDocs(body) {
+  try {
+    const r = await (await fetch('/docs', { method: 'POST', body: JSON.stringify(body) })).json();
+    if (!r.ok) status.textContent = r.error;
+    return r.ok ? (r.sid || true) : null;
+  } catch (e) { status.textContent = 'could not reach the server'; return null; }
+}
+document.getElementById('add-doc').onclick = async () => {
+  const api = window.pywebview?.api;
+  const paths = api?.pick_docs ? (await api.pick_docs()) || []
+    : [prompt('Path of a .md file on this computer (e.g. C:\\notes\\plan.md)')].filter(Boolean);
+  let added = null;
+  for (const path of paths) added = (await postDocs({ add: path })) || added;
+  if (!added) return;
+  if (hiddenSources.delete('md')) {
+    localStorage.setItem('hiddenSources', JSON.stringify([...hiddenSources]));
+    sourceButtons.find(b => b.dataset.source === 'md')?.setAttribute('aria-pressed', 'true');
+  }
+  hidden.delete(added);
+  localStorage.setItem('hidden', JSON.stringify([...hidden]));
+  await refresh();
+  conversations.querySelector(`.ci[data-sid="${added}"]`)?.click();
+};
 buildSide();
 
 // Refresh without reloading: fetch the page, add the new cards, update the ones that grew
@@ -1893,6 +2058,19 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as e:
                 error = str(e)[-400:]
             return self._send(200, "application/json", json.dumps({"ok": not error, "log": error or ""}).encode())
+        if self.path == "/docs":
+            try:
+                req = self.read_json()
+                if "add" in req:
+                    sid, error = add_doc(req["add"])
+                else:
+                    remove_doc(str(req.get("remove", "")))
+                    sid, error = "", ""
+            except (ValueError, AttributeError, TypeError):
+                return self.send_error(400)
+            except OSError as e:
+                sid, error = "", f"Could not save the list of documents: {e}"
+            return self._send(200, "application/json", json.dumps({"ok": not error, "sid": sid, "error": error}).encode())
         try:
             req = self.read_json()
             voice = req["voice"] if req.get("voice") in VOICES else VOICES[0]
