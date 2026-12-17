@@ -467,54 +467,46 @@ def remove_doc(sid):
             save_doc_paths(kept)
 
 
-def md_sections(text):
-    """(title or None, [section markdown, ...]) of a Markdown text. A lone level-1 heading is the
-    title; the text is split at the highest heading level left, and what comes before the first
-    such heading is a section of its own. Headings inside code fences and front matter are ignored."""
+def md_document(text):
+    """(title or None, body) of a Markdown text. A lone level-1 heading is the title, and when it
+    opens the document its line leaves the body. Front matter is dropped; headings inside code
+    fences are not titles."""
     lines = text.splitlines()
     if lines and lines[0].strip() == "---":  # YAML front matter
         end = next((i for i in range(1, len(lines)) if lines[i].strip() in ("---", "...")), None)
         if end is not None:
             lines = lines[end + 1:]
-    heads, fence = [], None
+    level_one, fence = [], None
     for i, line in enumerate(lines):
         m = FENCE.match(line)
         if m:
             fence = None if fence == m.group(1) else fence or m.group(1)
             continue
-        if fence:
-            continue
-        m = HEADING.match(line)
-        if m:
-            heads.append((i, len(m.group(1))))
+        m = None if fence else HEADING.match(line)
+        if m and len(m.group(1)) == 1:
+            level_one.append(i)
     title = None
-    level_one = [i for i, level in heads if level == 1]
     if len(level_one) == 1:
         title = re.sub(r"\s#+\s*$", "", lines[level_one[0]].strip().lstrip("#").strip()) or None
         if not "".join(lines[:level_one[0]]).strip():  # the title opens the document: drop its line
             lines[level_one[0]] = ""
-        heads = [h for h in heads if h[0] != level_one[0]]
-    level = min((lvl for _, lvl in heads), default=None)
-    cuts = [i for i, lvl in heads if lvl == level]
-    bounds = [0] + cuts + [len(lines)]
-    sections = ["\n".join(lines[a:b]).strip("\n") for a, b in zip(bounds, bounds[1:])]
-    return title, [s for s in sections if s.strip()]
+    return title, "\n".join(lines).strip("\n")
 
 
 def md_turns(path):
-    """A Markdown file as (title, project, turns), like turns(): one turn per section, all stamped
-    with the file's modification time, so they keep the document's order."""
+    """A Markdown file as (title, project, turns), like turns(): the whole file is one turn, one
+    card with one subject, stamped with the file's modification time."""
     with open(path, encoding="utf-8", errors="replace") as f:
         text = f.read(DOC_MAX_BYTES)
-    title, sections = md_sections(text)
+    title, body = md_document(text)
     when = datetime.fromtimestamp(os.path.getmtime(path), timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
     title = title or os.path.splitext(os.path.basename(path))[0]
     project = os.path.basename(os.path.dirname(path)) or "?"
-    return title, project, [(when, section, []) for section in sections]
+    return title, project, [(when, body, [])] if body.strip() else []
 
 
 def doc_replies():
-    """Every section of every file in Docs, as replies. Missing files are skipped."""
+    """Every file in Docs as one reply. Missing and empty files are skipped."""
     replies = []
     for path in doc_paths():
         try:
@@ -1053,7 +1045,7 @@ def render(replies):
             f"<span class='listen-progress' role='status' hidden></span>"
             f"<span class='proj source-badge'>{source_icon(r['app'])}{SOURCE_LABELS[r['app']]}</span>"
             f"<span class='proj'>{html.escape(r['project'])}</span>"
-            f"<span class='pos'>{'section' if r['app'] == 'md' else 'reply'} {r['n'] + 1} of {r['count']}</span><span class='sp'></span>"
+            f"<span class='pos'>{'document' if r['app'] == 'md' else 'reply %d of %d' % (r['n'] + 1, r['count'])}</span><span class='sp'></span>"
             f"<span class='when'>{html.escape(local_time(r['when']))}</span>"
             f"<button type='button' class='buffer-reply'>Buffer</button>"
             f"<span class='nav-pair'>{older}{newer}</span></div>"
@@ -1170,7 +1162,7 @@ function showNow(article, i, total) {
   nowBar.hidden = false;
   nowBar.style.setProperty('--hue', article.style.getPropertyValue('--hue'));
   nowBar.querySelector('.nt').textContent = article.dataset.title;
-  nowBar.querySelector('.nr').textContent = `${article.dataset.app === 'md' ? 'section' : 'reply'} ${article.dataset.n} of ${article.dataset.count}`;
+  nowBar.querySelector('.nr').textContent = article.dataset.app === 'md' ? 'document' : `reply ${article.dataset.n} of ${article.dataset.count}`;
   nowBar.querySelector('.nb').textContent = `part ${i} of ${total}`;
 }
 nowBar.querySelector('.nt').onclick = () => nowArticle && goTo(document.querySelector('.reading') || nowArticle);
