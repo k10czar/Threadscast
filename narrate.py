@@ -1151,18 +1151,19 @@ const voiceSel = document.getElementById('voice'), status = document.getElementB
 const list = document.getElementById('list'), refreshBtn = document.getElementById('refresh');
 const side = document.getElementById('side');
 const conversations = document.getElementById('conversations'), empty = document.getElementById('empty');
-const PREFETCH = 4;  // at most this many blocks generated ahead of the one playing
 const nowBar = document.getElementById('now'), ppBtn = document.getElementById('pp');
 let nowArticle = null;
-// Generate the blocks after the current one, one at a time, up to PREFETCH ahead. Called each
-// time a block starts playing: cached ones resolve at once, so only the farthest is new.
+// Generate the rest of the reply, one block at a time, always ahead of the one playing
+// (playing() is the index of the next block to play), until the reply ends or the reading
+// stops. Started once the first block plays, so the first click is not slowed.
 let prefetchRun = 0;
-async function queueAhead(mine, article, blocks, from) {
+async function queueAhead(mine, article, blocks, playing) {
   const ahead = ++prefetchRun, voice = voiceSel.value;
-  for (let k = from; k < Math.min(from + PREFETCH, blocks.length); k++) {
+  for (let k = playing(); k < blocks.length; k = Math.max(k + 1, playing())) {
     if (mine !== run || ahead !== prefetchRun || voice !== voiceSel.value) return;
-    try { await audioFor(spoken(blocks[k]), true, blockLabel(article, k), voice); }
-    catch (e) { return; }
+    const text = spoken(blocks[k]);
+    if (cachedAudio.has(await audioKey(voice, text))) continue;
+    await audioFor(text, true, blockLabel(article, k), voice);
   }
 }
 function showNow(article, i, total) {
@@ -1466,7 +1467,7 @@ function readFrom(article, startEl, prompt = false) {
   let i = Math.max(0, blocks.indexOf(startEl));
   const button = prompt ? startEl.closest('.prompt').querySelector('.prompt-play') : article.querySelector('.say');
   button.classList.add('on'); button.textContent = '⏸';
-  let failures = 0;
+  let failures = 0, queued = false;
   const next = async () => {
     if (mine !== run) return;
     releaseAudio();
@@ -1511,7 +1512,10 @@ function readFrom(article, startEl, prompt = false) {
       stop();
       status.textContent = 'could not play audio';
     });
-    if (!prompt) queueAhead(mine, article, blocks, i);  // only once this block plays, so the first click is not slowed
+    if (!prompt && !queued) {  // a queue cut short (a failed clip) starts again with the next block
+      queued = true;
+      queueAhead(mine, article, blocks, () => i).catch(() => {}).finally(() => { queued = false; });
+    }
   };
   next();
 }
@@ -1783,6 +1787,13 @@ async function refresh() {
     });
     const keep = new Set(fresh.map(c => c.id));
     [...list.querySelectorAll(':scope > article')].forEach(a => { if (!keep.has(a.id) && a !== reading) a.remove(); });
+    // A card that grew was updated where it stood: put every card back in the server's order
+    // (newest reply first), so a thread that went on answering moves up past the others.
+    let at = null;
+    fresh.map(c => document.getElementById(c.id)).filter(Boolean).forEach(card => {
+      if ((at ? at.nextElementSibling : list.firstElementChild) !== card) at ? at.after(card) : list.prepend(card);
+      at = card;
+    });
     buildSide();
     if (anchor && document.contains(anchor)) window.scrollBy(0, anchor.getBoundingClientRect().top - before);
     stamps = (await (await fetch('/stamp', { cache: 'no-store' })).json()).stamps;

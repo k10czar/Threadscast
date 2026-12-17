@@ -1,6 +1,6 @@
 # 🔒 Privacy
 
-Threadscast runs on your computer. It has no account, no analytics and no server of its own: nothing it reads or makes ever reaches its author. This notice lists what it reads, what it keeps on your computer, what goes out and to whom, and how to remove it all. It follows the transparency duties of Brazil's LGPD (Lei 13.709/2018) and the EU's GDPR.
+Threadscast runs on your computer. It has no account, no analytics and no server of its own: nothing it reads or makes ever reaches its author. This notice lists what it reads, what it keeps on your computer, what goes out and to whom, and how to remove it all.
 
 ## 📖 What it reads
 
@@ -38,4 +38,4 @@ Threadscast runs on your computer. It has no account, no analytics and no server
 - Uninstall the app and delete `%LOCALAPPDATA%\Threadscast` (and `%LOCALAPPDATA%\Replies Narration`, left by older versions).
 - In a browser, clear the site data of `127.0.0.1:8765`.
 
-The author receives none of your data, so the author holds nothing of yours to access, correct or delete. For what goes to Microsoft, Anthropic, OpenAI, GitHub, Hugging Face or PyPI, their own privacy terms apply, and they handle your rights over it. Questions about this notice: open an issue in the Threadscast repository on GitHub.
+The author receives none of your data, so the author holds nothing of yours to access, correct or delete. For what goes to Microsoft, Anthropic, OpenAI, GitHub, Hugging Face or PyPI, their own privacy terms apply. Questions about this notice: open an issue in the Threadscast repository on GitHub.
