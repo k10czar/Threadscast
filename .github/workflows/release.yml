@@ -77,8 +77,8 @@ jobs:
           $body = if (Test-Path $notes) { (Get-Content -Raw $notes).TrimEnd() + "`n`n" } else { "" }
           $body += "## Windows x64`n`nQuit Threadscast from the system tray before running Threadscast-Setup-$env:VERSION-x64.exe. The installer updates existing installations in place.`n`nSHA-256 for Threadscast-Setup-$env:VERSION-x64.exe`n`n``$hash```n"
           Set-Content -Path release-body.md -Value $body -Encoding utf8
-          gh release view $env:TAG *> $null
-          if ($LASTEXITCODE -eq 0) {
+          $existing = @(gh release list --limit 200 --json tagName --jq '.[].tagName')
+          if ($existing -contains $env:TAG) {
             gh release upload $env:TAG $setup --clobber
             gh release edit $env:TAG --notes-file release-body.md
           } else {
