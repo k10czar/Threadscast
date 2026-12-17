@@ -118,4 +118,4 @@ At the top of `narrate.py`: `PORT`, `EDGE_VOICES` (any [edge-tts voice](https://
 
 ## 📄 License
 
-[MIT](LICENSE). The Claude and Codex marks are their owners' trademarks, drawn from [Lobe Icons](https://github.com/lobehub/lobe-icons) (MIT); the fonts are under the SIL Open Font License, and the flag font under its own license, all in `assets/`.
+[MIT](LICENSE). The Claude and Codex marks are their owners' trademarks, drawn from [Lobe Icons](https://github.com/lobehub/lobe-icons) (MIT); the fonts are under the SIL Open Font License, and the flag font under its own license, all in `assets/`. The Windows app also carries other packages under their own licenses, among them piper-tts, phonemizer and eSpeak NG under GPL-3.0-or-later and edge-tts partly under LGPL-3.0. The build lists them, with their versions and where to get their source, in `THIRD_PARTY_NOTICES.md` in the app folder, and copies their license files to its `licenses` folder (`packaging/notices.py`).

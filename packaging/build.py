@@ -9,6 +9,8 @@ import subprocess
 import sys
 from urllib.request import urlopen
 
+from notices import write_notices
+
 
 ROOT = Path(__file__).resolve().parents[1]
 BOOTSTRAPPER_URL = "https://go.microsoft.com/fwlink/p/?LinkId=2124703"
@@ -49,6 +51,8 @@ def main():
         # The local voices: their models, espeak-ng phoneme data and ONNX Runtime DLLs.
         *[arg for package in LOCAL_VOICE_PACKAGES for arg in ("--collect-all", package)], "desktop.py",
     ], cwd=ROOT, check=True)
+    # The licenses of the packages the app carries, some of them GPL, go in the app folder.
+    write_notices(ROOT / "dist" / "Threadscast", ROOT / "LICENSE")
     bootstrapper = webview_bootstrapper()
     subprocess.run([str(compiler), f"/DAppVersion={args.version}",
                     f"/DWebViewBootstrapper={bootstrapper}", "packaging/setup.iss"],
