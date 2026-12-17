@@ -22,26 +22,22 @@ class DocsTests(unittest.TestCase):
             f.write(text)
         return path
 
-    def test_lone_h1_is_the_title_and_h2_splits(self):
-        title, sections = narrate.md_sections(
+    def test_lone_opening_h1_is_the_title_and_the_rest_is_one_body(self):
+        title, body = narrate.md_document(
             "# Plano\n\nIntro curta.\n\n## Um\nTexto um\n### Detalhe\nMais\n\n## Dois\nTexto dois\n")
         self.assertEqual(title, "Plano")
-        self.assertEqual(sections, ["Intro curta.", "## Um\nTexto um\n### Detalhe\nMais", "## Dois\nTexto dois"])
+        self.assertEqual(body, "Intro curta.\n\n## Um\nTexto um\n### Detalhe\nMais\n\n## Dois\nTexto dois")
 
-    def test_several_h1_split_and_no_title(self):
-        title, sections = narrate.md_sections("# A\nx\n# B\ny\n")
+    def test_several_h1_give_no_title_and_stay_in_the_body(self):
+        self.assertEqual(narrate.md_document("# A\nx\n# B\ny\n"), (None, "# A\nx\n# B\ny"))
+
+    def test_front_matter_dropped_and_headings_in_code_are_not_titles(self):
+        title, body = narrate.md_document("---\ntitle: x\n---\n```\n# not a title\n```\nok\n")
         self.assertIsNone(title)
-        self.assertEqual(sections, ["# A\nx", "# B\ny"])
+        self.assertEqual(body, "```\n# not a title\n```\nok")
 
-    def test_headings_in_code_and_front_matter_are_ignored(self):
-        title, sections = narrate.md_sections(
-            "---\ntitle: x\n---\n## Uso\n```\n## not a heading\n```\n## Fim\nok\n")
-        self.assertIsNone(title)
-        self.assertEqual(len(sections), 2)
-        self.assertIn("## not a heading", sections[0])
-
-    def test_no_headings_is_one_section(self):
-        self.assertEqual(narrate.md_sections("só texto\n\noutro parágrafo"), (None, ["só texto\n\noutro parágrafo"]))
+    def test_no_headings_is_the_whole_text(self):
+        self.assertEqual(narrate.md_document("só texto\n\noutro parágrafo"), (None, "só texto\n\noutro parágrafo"))
 
     def test_add_remove_and_replies_in_order(self):
         path = self.write("notas.md", "# Notas\n## A\na\n## B\nb\n## C\nc\n")
@@ -51,14 +47,15 @@ class DocsTests(unittest.TestCase):
         with open(narrate.DOCS_FILE, encoding="utf-8") as f:
             self.assertEqual(len(json.load(f)), 1)
         replies = narrate.doc_replies()
-        self.assertEqual([r["md"].splitlines()[0] for r in replies], ["## A", "## B", "## C"])
-        self.assertEqual({(r["title"], r["app"], r["count"]) for r in replies}, {("Notas", "md", 3)})
+        self.assertEqual(len(replies), 1)  # the whole file is one card
+        self.assertEqual(replies[0]["md"], "## A\na\n## B\nb\n## C\nc")
+        self.assertEqual((replies[0]["title"], replies[0]["app"], replies[0]["count"]), ("Notas", "md", 1))
         with patch.object(narrate, "transcripts", return_value=[]):
             listed = narrate.recent_replies()
-        self.assertEqual([r["n"] for r in listed], [0, 1, 2])  # same time stamp: document order
-        self.assertTrue(listed[0]["next"] and not listed[0]["prev"])
+        self.assertEqual(len(listed), 1)
         page = narrate.render(listed)
-        self.assertIn("section 1 of 3", page)
+        self.assertIn(">document<", page)
+        self.assertNotIn("section 1 of", page)
         self.assertIn('id="add-doc"', page)
         narrate.remove_doc(sid)
         self.assertEqual(narrate.doc_replies(), [])
@@ -73,12 +70,14 @@ class DocsTests(unittest.TestCase):
     def test_edit_is_picked_up_and_missing_file_skipped(self):
         path = self.write("x.md", "## A\na\n")
         narrate.add_doc(path)
-        self.assertEqual(len(narrate.doc_replies()), 1)
+        self.assertEqual(narrate.doc_replies()[0]["md"], "## A\na")
         self.write("x.md", "## A\na\n## B\nb, a longer file\n")
-        self.assertEqual(len(narrate.doc_replies()), 2)
+        replies = narrate.doc_replies()
+        self.assertEqual(len(replies), 1)
+        self.assertIn("## B", replies[0]["md"])
         os.remove(path)
         self.assertEqual(narrate.doc_replies(), [])
 
-
-if __name__ == "__main__":
-    unittest.main()
+    def test_empty_file_gives_no_card(self):
+        narrate.add_doc(self.write("vazio.md", "# Só título\n"))
+        self.assertEqual(narrate.doc_replies(), [])
