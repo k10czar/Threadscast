@@ -53,7 +53,14 @@ jobs:
           "ISCC=$iscc" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
       - name: Build the installer
-        run: python packaging/build.py --inno "${{ env.ISCC }}"
+        shell: pwsh
+        run: |
+          # build.py checks the WebView2 bootstrapper's signature with Windows PowerShell 5.1. Started
+          # from this PowerShell 7 step it inherits PowerShell 7's module path and cannot load
+          # Get-AuthenticodeSignature, so hand it the machine's own module path.
+          $env:PSModulePath = [Environment]::GetEnvironmentVariable('PSModulePath', 'Machine')
+          python packaging/build.py --inno "$env:ISCC"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Run the tests
         run: |
