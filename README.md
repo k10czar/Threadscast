@@ -1,8 +1,8 @@
 # 🎧 Threadscast <a href="https://github.com/k10czar/Threadscast/releases/latest"><img align="right" src="https://img.shields.io/github/v/release/k10czar/Threadscast?style=for-the-badge&label=%E2%AC%87%20Download&color=2ea44f" alt="Download the latest release"></a>
 
-Read and listen to the replies of your coding agents, [Claude Code](https://claude.com/claude-code) and [Codex](https://github.com/openai/codex) *(more in the future...)*, in a browser page, with natural voices, adjustable speed and a highlight that follows the reading.
+Read and listen to the replies of your coding agents, [Claude Code](https://claude.com/claude-code) and [Codex](https://github.com/openai/codex), and your own Markdown docs *(more in the future...)*, in a browser page, with natural voices, adjustable speed and a highlight that follows the reading.
 
-Threadscast gives Claude Code and Codex a shared read-aloud page: each conversation with an agent is a thread, and it casts your many threads into one place to read and listen to, a bit like a podcast. It collects the replies of your recent threads across your projects. It was called Replies Narration before.
+Threadscast gives Claude Code, Codex and your Markdown files a shared read-aloud page: each conversation with an agent, and each `.md` file you add, is a thread, and it casts your many threads into one place to read and listen to, a bit like a podcast. It collects the replies of your recent threads across your projects. It was called Replies Narration before.
 
 <a href="docs/threadscast.webp"><img src="docs/threadscast.webp" align="right" width="460" alt="Threadscast in the Orbit theme with made-up replies: the toolbar with speed, model and voice, the sidebar with sources, usage limits and threads, and reply cards with colored words, a table and navigation buttons"></a>
 
@@ -38,18 +38,20 @@ Ctrl+Alt+O (VS Code task) ──► narrate.py ──► starts the local server
 
 browser ──GET /────► server reads ~/.claude/projects/*/*.jsonl ──► page
                                   and ~/.codex/sessions/**/*.jsonl
+                                  and the .md files you added
         ──POST /tts─► server ──edge-tts──► Microsoft speech service ──► mp3 ──► <audio>
                             └─Piper/Kokoro (local_voices.py, on this CPU)──► wav ──┘
 ```
 
 - Claude Code writes every conversation to `~/.claude/projects/<project>/<session>.jsonl`, and Codex to `~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl` (titles from `~/.codex/session_index.jsonl`). The server reads those files when the page loads, so every project shows up with no configuration. There is no list of *open* tabs in either app, so the page shows the threads answered most recently. Threads Codex starts by itself (reviews, sub-agents) are skipped. Chats on claude.ai or chatgpt.com live in the cloud and are not listed.
+- The Markdown files you add with + are listed in `%LOCALAPPDATA%\Threadscast\docs.json` (`~/Threadscast/docs.json` outside Windows). Each one is read again when it changes; removing it with − only takes it off that list.
 - The server runs in Python without a framework. It runs hidden, uses about 30 MB, and quits after 2 idle hours. `python narrate.py --stop` stops it right away.
 
 ## 🔒 Privacy
 
 Threadscast has no account, no analytics and no server of its own: nothing reaches its author. In short:
 
-- 📖 It **reads** your Claude Code and Codex transcripts, never changes them, and serves the page to this computer only.
+- 📖 It **reads** your Claude Code and Codex transcripts and the Markdown files you add, never changes them, and serves the page to this computer only.
 - 💾 It **keeps** your preferences and the voice models you download in `%LOCALAPPDATA%\Threadscast` (or the browser's storage); audio stays in memory.
 - 📤 **Out it goes** only: the text read by a Microsoft Edge voice (to Microsoft; Piper and Kokoro send nothing), your usage limits through the Claude and Codex programs you already use, the optional update check (GitHub), and the downloads you start.
 
