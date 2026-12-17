@@ -403,17 +403,30 @@ def codex_turns(transcript):
 SOURCE_LABELS = {"claude": "Claude", "codex": "Codex"}
 
 
-SESSION_CACHE = {}  # path -> (mtime, parsed)
+SESSION_CACHE = {}  # path -> ((mtime_ns, size), parsed)
 RECENT_SESSIONS = 15  # conversations shown: the ones answered most recently, across projects and apps
 PER_SESSION = 10  # latest replies shown per conversation
 CANDIDATES = 50  # transcripts written most recently, read to find those conversations
+
+
+def file_stamp(path):
+    """What tells a transcript changed: its write time and its size. The time alone can miss an
+    append that lands in the same clock tick as the read before it (a line still being written)."""
+    st = os.stat(path)
+    return st.st_mtime_ns, st.st_size
 
 
 def transcripts():
     """(path, app) of the most recently written sessions: Claude Code and Codex together."""
     found = [(p, "claude") for p in glob.glob(os.path.join(HOME, ".claude", "projects", "*", "*.jsonl"))]
     found += [(p, "codex") for p in glob.glob(os.path.join(CODEX_DIR, "sessions", "*", "*", "*", "*.jsonl"))]
-    found.sort(key=lambda f: os.path.getmtime(f[0]), reverse=True)
+
+    def written(f):
+        try:
+            return os.path.getmtime(f[0])
+        except OSError:  # moved or deleted since the glob (Codex archives sessions)
+            return 0
+    found.sort(key=written, reverse=True)
     return found[:CANDIDATES]
 
 
@@ -423,14 +436,17 @@ def recent_replies():
     Each reply knows its session and whether its previous and next replies are shown."""
     sessions = []
     for path, app in transcripts():
-        mtime = os.path.getmtime(path)
+        try:
+            stamp = file_stamp(path)
+        except OSError:
+            continue
         cached = SESSION_CACHE.get(path)
-        if not cached or cached[0] != mtime:
+        if not cached or cached[0] != stamp:
             try:
                 parsed = turns(path) if app == "claude" else codex_turns(path)
             except OSError:
                 continue
-            cached = (mtime, parsed)
+            cached = (stamp, parsed)
             SESSION_CACHE[path] = cached
         if not cached[1] or not cached[1][2]:
             continue  # a Codex thread it started by itself, or no reply yet
@@ -451,7 +467,7 @@ def recent_replies():
     return replies
 
 
-BUSY_CACHE = {}  # path -> (mtime, whether its last turn is still open)
+BUSY_CACHE = {}  # path -> ((mtime_ns, size), whether its last turn is still open)
 ACTIVITY_TAIL = 256 * 1024  # bytes read from the end of a transcript to find its last turn's state
 QUIET_SECONDS = 180  # an open turn with no writes for this long is waiting (a permission prompt, a long command)
 STALE_SECONDS = 30 * 60  # past this an open turn is taken as abandoned (the app was closed mid-turn)
@@ -511,10 +527,11 @@ def activity():
     now, states = time.time(), {}
     for path, app in transcripts():
         try:
-            mtime = os.path.getmtime(path)
+            stamp = file_stamp(path)
+            mtime = stamp[0] / 1e9
             cached = BUSY_CACHE.get(path)
-            if not cached or cached[0] != mtime:
-                cached = (mtime, turn_open(path, app))
+            if not cached or cached[0] != stamp:
+                cached = (stamp, turn_open(path, app))
                 BUSY_CACHE[path] = cached
         except OSError:
             continue
