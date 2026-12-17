@@ -63,6 +63,8 @@ Run the installer and open **Threadscast** from the Start menu. The app runs the
 
 To build the installer from this checkout, use 64-bit Python and [Inno Setup](https://jrsoftware.org/inno-setup/downloads). Install the build dependencies with `python -m pip install -r requirements-desktop.txt`, then run `python packaging/build.py --inno 'C:/path/to/ISCC.exe'` in PowerShell. The installer is written to `dist/Threadscast-Setup-<version>-x64.exe`.
 
+To publish a release, set `VERSION` in `narrate.py` and `AppVersion` in `packaging/setup.iss`, optionally write the highlights in `docs/release-notes/v<version>.md`, then push a matching tag: `git tag v1.6.0` and `git push origin v1.6.0`. The *Release* workflow builds the installer on a Windows runner and publishes it, with its SHA-256, on the Releases page. *Run workflow* in the Actions tab does the same for a tag you type.
+
 ### Run from source in a browser
 
 Requires Python 3.10+ and, for the shortcut, VS Code.

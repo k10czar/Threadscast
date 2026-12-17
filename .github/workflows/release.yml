@@ -1,0 +1,79 @@
+name: Release
+
+# Builds the Windows installer and publishes it as a GitHub release.
+# Push a version tag (git tag v1.6.0 && git push origin v1.6.0), or use "Run workflow"
+# in the Actions tab and type the tag. The tag must match VERSION in narrate.py.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Version tag to build and publish, e.g. v1.6.0 (created on the chosen branch if missing)"
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          architecture: x64
+
+      - name: Check the tag matches VERSION in narrate.py
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path narrate.py -Pattern '^VERSION = "([^"]+)"').Matches[0].Groups[1].Value
+          if ("v$version" -ne $env:TAG) { throw "Tag $env:TAG does not match VERSION $version in narrate.py" }
+          "VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Install build dependencies
+        run: python -m pip install -r requirements-desktop.txt
+
+      - name: Find or install Inno Setup
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          if (-not (Test-Path $iscc)) { throw "ISCC.exe not found at $iscc" }
+          "ISCC=$iscc" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Build the installer
+        run: python packaging/build.py --inno "${{ env.ISCC }}"
+
+      - name: Run the tests
+        run: |
+          python -m pip install pytest
+          python -m pytest -q tests
+
+      - name: Publish the release
+        shell: pwsh
+        run: |
+          $setup = "dist/Threadscast-Setup-$env:VERSION-x64.exe"
+          if (-not (Test-Path $setup)) { throw "$setup was not built" }
+          $hash = (Get-FileHash -Algorithm SHA256 $setup).Hash.ToLower()
+          $notes = "docs/release-notes/$env:TAG.md"
+          $body = if (Test-Path $notes) { (Get-Content -Raw $notes).TrimEnd() + "`n`n" } else { "" }
+          $body += "## Windows x64`n`nQuit Threadscast from the system tray before running Threadscast-Setup-$env:VERSION-x64.exe. The installer updates existing installations in place.`n`nSHA-256 for Threadscast-Setup-$env:VERSION-x64.exe`n`n``$hash```n"
+          Set-Content -Path release-body.md -Value $body -Encoding utf8
+          gh release view $env:TAG *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $env:TAG $setup --clobber
+            gh release edit $env:TAG --notes-file release-body.md
+          } else {
+            gh release create $env:TAG $setup --title "Threadscast $env:TAG" --notes-file release-body.md --target $env:GITHUB_SHA
+          }
