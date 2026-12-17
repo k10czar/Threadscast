@@ -80,6 +80,8 @@
   check(row('A').matches('.heard:not(.unseen)'), 'persisted progress');
   await refresh();
   check(badge().textContent === '3/4' && !row('A').matches('.heard'), 'new paragraph reopens reply');
+  check([...list.querySelectorAll(':scope > article')].map(c => c.id).join() === 'B-0,A-2,A-1,A-0,C-0',
+        'grown card moves to its time');
   const last = segments().at(-1);
   player.play = async () => { throw new Error('Simulated playback failure'); };
   last.click();
@@ -95,5 +97,12 @@
   check(!last.matches('.played') && !card('B-0').matches('.heard'), 'switch cancels previous part');
   await player.onended();
   check(row('B').matches('.heard') && badge().textContent === '3/4', 'independent thread progress');
+  const ahead = [];
+  audioFor = async (text, prefetch) => { if (prefetch) ahead.push(text); return new Blob(['fixture']); };
+  const long = speechBlocks(card('C-0')).map(spoken);
+  card('C-0').querySelector('.say').click();
+  for (let k = 0; k < 4; k++) await tick();
+  check(long.length === 8 && ahead.join() === long.slice(1).join(), 'whole reply buffered ahead');
+  stop();
   document.title = 'PASS';
 })().catch(error => document.title = 'FAIL ' + error.stack);

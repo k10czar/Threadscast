@@ -20,7 +20,7 @@ Threadscast gives Claude Code, Codex and your Markdown files a shared read-aloud
 - 🌍 **Themes.** System follows your device appearance, using the warm Paper theme for light mode and Orbit for dark mode. Choose Paper, Light, Orbit, or Dark in ⚙ Settings → Theme to save a manual preference. Orbit shifts a softened view of Earth and changes the color of the sky as you scroll.
 - 🔊 **Narration.** 🔊 reads a reply from the top, and a click on any paragraph starts reading there. The block being read is highlighted, and a bar under the toolbar shows a play/pause button, the thread, *reply N of M* and *part N of M*. Space pauses and Esc stops.
 - ⏩ **Speed from 0.5× to 3×,** with a slider and preset buttons. The speed changes live, without restarting the sentence. ⚙ Settings picks the presets (up to 8) and can give each one a key.
-- ⚡ **No waiting between sentences.** While a block plays, the next ones are generated one at a time, up to 4 ahead. When the session cache reaches 500 clips or 100 MB, it discards the least recently used clips down to half the limit reached. The last played clip is kept.
+- ⚡ **No waiting between sentences.** While a block plays, the rest of the reply is generated one block at a time, always ahead of the one playing, and stops when the reading stops. When the session cache reaches 500 clips or 100 MB, it discards the least recently used clips down to half the limit reached. The last played clip is kept.
 - ⬇️ **Buffer audio.** Use Buffer on a reply or the arrow in a thread row to prepare its shown replies with the selected voice. The toolbar shows the clips being prepared, and the controls show which clips are still cached.
 - 🔄 **New replies without reloading.** Every 15 s the 🔄 button turns green with the number of new replies. A click (or R) brings them in without stopping the voice. F5 works too.
 - 🗣️ **Local or online voices.** The *Model* menu picks the engine, with a description of each in the open menu, and the *Voice* menu lists its voices. 💻 **Piper** (the default) and 💻 **Kokoro** run on your computer, on the CPU, and the text stays there. Piper is light and very fast: about 60 MB per voice to download and 200 MB of memory. Kokoro sounds more natural, mostly in English: about 120 MB once for all its voices and 350 MB of memory. 🌐 **Microsoft Edge** (online) has the most natural voices, but sends the text to Microsoft and can lag. Each model remembers its last voice. A voice whose model is missing stops the reading and shows the download bar. A ring beside a local voice shows whether its model is in memory: picking a voice loads it right away (a second or two, the ring turns), a full ring with a tick means it plays at once, and a model unused for 10 minutes is dropped to free its memory (the ring empties; the next play loads it again).
@@ -55,7 +55,7 @@ Threadscast has no account, no analytics and no server of its own: nothing reach
 - 💾 It **keeps** your preferences and the voice models you download in `%LOCALAPPDATA%\Threadscast` (or the browser's storage); audio stays in memory.
 - 📤 **Out it goes** only: the text read by a Microsoft Edge voice (to Microsoft; Piper and Kokoro send nothing), your usage limits through the Claude and Codex programs you already use, the optional update check (GitHub), and the downloads you start.
 
-The full notice, written with Brazil's LGPD and the EU's GDPR in mind, is in [PRIVACY.md](PRIVACY.md) and behind **🔒 Privacy** in ⚙ Settings.
+The full notice is in [PRIVACY.md](PRIVACY.md) and behind **🔒 Privacy** in ⚙ Settings.
 
 ## 🚀 Install
 
@@ -114,7 +114,7 @@ This removes the task and the key binding and stops the server. `pip uninstall e
 
 ## 🎛️ Settings
 
-At the top of `narrate.py`: `PORT`, `EDGE_VOICES` (any [edge-tts voice](https://github.com/rany2/edge-tts#changing-the-voice): `edge-tts --list-voices`), `LOCAL_VOICES` (any [Piper voice](https://huggingface.co/rhasspy/piper-voices) as `piper:<name>`, or Kokoro voice as `kokoro:<name>`), `RECENT_SESSIONS` (threads shown), `PER_SESSION` (replies per thread), `IDLE_QUIT`. A voice added to `EDGE_VOICES` or `LOCAL_VOICES` shows up under its language in ⚙ Settings; Kokoro also needs its language in `KOKORO_LANG` (`local_voices.py`). In the page's JS: `PREFETCH` (blocks generated ahead).
+At the top of `narrate.py`: `PORT`, `EDGE_VOICES` (any [edge-tts voice](https://github.com/rany2/edge-tts#changing-the-voice): `edge-tts --list-voices`), `LOCAL_VOICES` (any [Piper voice](https://huggingface.co/rhasspy/piper-voices) as `piper:<name>`, or Kokoro voice as `kokoro:<name>`), `RECENT_SESSIONS` (threads shown), `PER_SESSION` (replies per thread), `IDLE_QUIT`. A voice added to `EDGE_VOICES` or `LOCAL_VOICES` shows up under its language in ⚙ Settings; Kokoro also needs its language in `KOKORO_LANG` (`local_voices.py`).
 
 ## 📄 License
 

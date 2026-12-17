@@ -32,8 +32,11 @@ class Fixture(n.Handler):
             if Fixture.visits:
                 rows = [reply('A', 2, 2099), *rows, reply('C', 0, 2021)]
                 rows[1]['count'] = 3  # Force replacement of the partially played card.
+                rows[-1]['md'] = '\n'.join(f'Part {k}' for k in range(8))  # longer than a few blocks
             if Fixture.visits >= 2:
                 rows[1]['md'] += '\nNew paragraph'
+                rows[2]['when'] = '2100-01-01T00:00:00Z'  # thread B answered again: its card moves up
+                rows.sort(key=lambda r: r['when'], reverse=True)
             Fixture.visits += 1
             page = n.render(rows)
             # Virtual time can skip animation frames in headless Edge. Drive the
