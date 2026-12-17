@@ -35,7 +35,7 @@ import local_voices
 from audio_cache import AudioCache
 from usage_limits import REFRESH_SECONDS, usage_snapshot
 
-VERSION = "1.7.0"  # the app's version; packaging/build.py reads it from here
+VERSION = "1.7.1"  # the app's version; packaging/build.py reads it from here
 REPO = "k10czar/Threadscast"
 HOME = os.path.expanduser("~")
 PORT = 8765
@@ -742,9 +742,12 @@ def engine_options():
     return "".join(options)
 
 
-def usage_panel():
+def usage_panel(docs=False):
+    """Usage left for each chat source. With docs, a Docs block shows how many files are open instead,
+    since Docs has no usage."""
     sources = []
-    for app, label in SOURCE_LABELS.items():
+    for app in CHAT_SOURCES:
+        label = SOURCE_LABELS[app]
         windows = []
         for key, period in (("short", "5 h"), ("weekly", "Weekly")):
             windows.append(
@@ -759,6 +762,12 @@ def usage_panel():
             f'<section class="usage-source" data-usage-source="{app}">'
             f'<h3 class="source-badge">{source_icon(app)}{label}</h3>'
             f'{"".join(windows)}<small hidden>Last reading</small></section>'
+        )
+    if docs:
+        sources.append(
+            f'<section class="usage-source docs-files" hidden><h3 class="source-badge">{source_icon("md")}'
+            f'{SOURCE_LABELS["md"]}</h3><div class="usage-line"><span class="usage-period">Files open</span>'
+            '<span class="usage-value">0</span></div></section>'
         )
     return (
         f'<section class="usage" aria-labelledby="usage-title" data-interval="{REFRESH_SECONDS}">'
@@ -1054,10 +1063,13 @@ def render(replies):
     body = "\n".join(items)
     sources = "".join(
         f'<button type="button" data-source="{app}" aria-pressed="true">{source_icon(app)}{label}</button>'
-        for app, label in SOURCE_LABELS.items()
+        for app, label in SOURCE_LABELS.items() if app != "md"
     )
-    sources += ('<button type="button" id="add-doc" title="Add a Markdown (.md) file to Docs"'
-                ' aria-label="Add a document to Docs">+</button>')
+    # Docs and its + share one pill, so the + never wraps to a line of its own.
+    sources += ('<span class="source-pair"><button type="button" data-source="md" aria-pressed="true">'
+                f'{source_icon("md")}{SOURCE_LABELS["md"]}</button>'
+                '<button type="button" id="add-doc" title="Add a Markdown (.md) file to Docs"'
+                ' aria-label="Add a document to Docs">+</button></span>')
     voices = voice_options()
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1085,7 +1097,7 @@ def render(replies):
 </div></header>
 <div class="layout"><aside id="side">
 <div class="sources" role="group" aria-label="Reply sources">{sources}</div>
-{usage_panel()}
+{usage_panel(docs=True)}
 <div class="conversations" id="conversations"></div>
 </aside>
 <main id="list">
@@ -1602,6 +1614,12 @@ function buildSide() {
     groups.get(sid).cards.push(a);
   });
   if (nowArticle?.classList.contains('hid')) stop();
+  const docFiles = new Set([...list.querySelectorAll(':scope > article[data-app="md"]')].map(a => a.dataset.sid)).size;
+  const docsUsage = document.querySelector('.docs-files');
+  if (docsUsage) {
+    docsUsage.hidden = !docFiles;
+    docsUsage.querySelector('.usage-value').textContent = docFiles;
+  }
   empty.hidden = hasVisibleReply;
   empty.textContent = sourceButtons.every(b => hiddenSources.has(b.dataset.source))
     ? 'Select a source to show replies.' : 'No replies to show.';
@@ -1618,12 +1636,14 @@ function buildSide() {
     item.innerHTML = `<svg class="watermark" aria-hidden="true"><use href="/source-icons.svg#${g.app}"></use></svg>`
       + `<span class="t"><span class="tt"></span><span class="p"></span></span>`
       + '<span class="live" role="img" hidden></span>'
-      + `<span class="n" title="replies on the page (of ${g.total} in the thread)">${pos}</span>`
+      + `<span class="n" title="replies on the page (of ${g.total} in the thread)"${g.app === 'md' ? ' hidden' : ''}>${pos}</span>`
       + '<button type="button" class="buffer-group" aria-label="Buffer shown replies" disabled>↓</button>'
-      + (g.app === 'md' ? '<button type="button" class="remove-doc" aria-label="Remove from Docs"'
-        + ' title="Remove from Docs (the file is not changed)">−</button>' : '')
+      // A document's row has no count, and an X to close it sits above its eye.
+      + (g.app === 'md' ? '<span class="doc-actions"><button type="button" class="remove-doc" aria-label="Remove from Docs"'
+        + ' title="Remove from Docs (the file is not changed)">✕</button>' : '')
       + `<button class="eye" aria-label="${hidden.has(sid) ? 'Show thread' : 'Hide thread'}" aria-pressed="${hidden.has(sid)}"`
-      + ` title="Hide or show this thread">${hidden.has(sid) ? EYE_OFF : EYE_ON}</button>`;
+      + ` title="Hide or show this thread">${hidden.has(sid) ? EYE_OFF : EYE_ON}</button>`
+      + (g.app === 'md' ? '</span>' : '');
     item.querySelector('.tt').textContent = g.title;
     const project = item.querySelector('.p');
     const icon = g.badge.querySelector('svg').cloneNode(true);

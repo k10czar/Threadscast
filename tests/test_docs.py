@@ -57,6 +57,9 @@ class DocsTests(unittest.TestCase):
         self.assertIn(">document<", page)
         self.assertNotIn("section 1 of", page)
         self.assertIn('id="add-doc"', page)
+        self.assertIn('class="source-pair"', page)  # the + shares the Docs button's pill
+        self.assertIn("docs-files", page)  # Docs shows files open, not usage
+        self.assertEqual(page.count("data-usage-source="), len(narrate.CHAT_SOURCES))
         narrate.remove_doc(sid)
         self.assertEqual(narrate.doc_replies(), [])
 
