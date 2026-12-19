@@ -149,7 +149,14 @@ header.c1 .btn-text, header.c2 #engine selectedcontent .engine-tag, header.c3 .l
 
 .usage { padding:.65em .75em; border:1px solid var(--edge); border-radius:9px; font-size:.81em; line-height:1.34;
   background:linear-gradient(145deg, #293244ec, #192130f7); }
-.usage h2 { color:var(--fg); font-size:1em; margin:0 0 .48em; }
+.usage-heading { display:flex; align-items:center; justify-content:space-between; margin-bottom:.48em; }
+.usage h2 { color:var(--fg); font-size:1em; margin:0; }
+#widget-pin { display:grid; place-items:center; width:28px; height:28px; padding:0; margin:-4px;
+  border:0; border-radius:6px; background:transparent; color:var(--muted); cursor:pointer; }
+#widget-pin svg { fill:none; transform:rotate(38deg); }
+#widget-pin[aria-pressed="true"] { color:var(--accent); }
+#widget-pin[aria-pressed="true"] svg { fill:currentColor; transform:none; }
+#widget-pin:hover { background:var(--control-hover); }
 .usage-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 8em), 1fr)); gap:.55em .75em; }
 .usage-source { min-width:0; }
 .usage-source h3 { font-size:1em; color:var(--fg); margin:0 0 .4em; }
@@ -313,7 +320,8 @@ article :is(h2,h3,h4,p,li,tr).reading { background:oklch(30% .09 var(--hue));
 :where([data-theme="light"], [data-theme="paper"]):has(body.usage-widget),
 :where([data-theme="light"]) body.usage-widget { background:#fbf6ec !important; }
 :where([data-theme="paper"]):has(body.usage-widget), :where([data-theme="paper"]) body.usage-widget { background:#ebdfc6 !important; }
-.usage-widget .usage { background:transparent !important; box-shadow:none; padding:0; }
+.usage-widget .usage { background:transparent !important; box-shadow:none; padding:0; border:0; }
+.usage-widget #widget-pin { margin-right:0; }
 .widget-activity { display:flex; align-items:center; gap:.45em; margin:.5em 0 0; font-size:.86em; color:var(--fg); }
 .widget-new { margin:.5em 0 0; font-size:.86em; color:var(--muted); }
 .widget-new b { color:var(--fg); font-variant-numeric:tabular-nums; }

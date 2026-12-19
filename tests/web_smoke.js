@@ -5,6 +5,10 @@
   const row = sid => document.querySelector('.ci[data-sid="' + sid + '"]');
   const card = id => document.getElementById(id);
   const help = card('empty');
+  check(card('widget-pin').hidden, 'browser has no desktop widget');
+  check(['engine', 'voice', 'speed', 'presets'].join() ===
+        [...document.querySelectorAll('#engine, #voice, #speed, #presets')].map(el => el.id).join(),
+        'choose model and voice before speed');
   check(!help.querySelector('p').onclick && !help.querySelector('p[tabindex]'), 'help is not narration');
   check(!help.hidden && !card('empty-history').hidden && !document.querySelector('article, .ci'),
         'first launch shows instructions without a reply');

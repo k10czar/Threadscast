@@ -831,7 +831,13 @@ def usage_panel(docs=False):
         )
     return (
         f'<section class="usage" aria-labelledby="usage-title" data-interval="{REFRESH_SECONDS}">'
-        f'<h2 id="usage-title">Usage remaining</h2><div class="usage-grid">{"".join(sources)}</div></section>'
+        '<div class="usage-heading"><h2 id="usage-title">Usage remaining</h2>'
+        '<button id="widget-pin" type="button" hidden aria-label="Show usage widget when minimized">'
+        '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" stroke="currentColor" '
+        'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
+        '<path d="M6 3h12l-2 3v5l3 3v2H5v-2l3-3V6Z"/><path d="M12 16v6"/></svg>'
+        '</button></div>'
+        f'<div class="usage-grid">{"".join(sources)}</div></section>'
     )
 
 
@@ -1002,16 +1008,18 @@ SETTINGS_JS = r"""
       settings = await r.json();
     } catch (e) { return; }
     desktop.hidden = false;
-    const save = () => fetch('/settings', { method: 'POST', body: JSON.stringify(settings) });
+    setupWidgetPin(settings);
+    const save = (key, value) => fetch('/settings', { method: 'POST', body: JSON.stringify({ [key]: value }) });
     desktop.querySelectorAll('input[type=checkbox][data-setting]').forEach(box => {
+      if (box.dataset.setting === 'widget_on_minimize') return;
       box.checked = !!settings[box.dataset.setting];
-      box.onchange = () => { settings[box.dataset.setting] = box.checked; save(); };
+      box.onchange = () => save(box.dataset.setting, box.checked);
     });
     const opacity = desktop.querySelector('[data-setting="widget_opacity"]'), shown = desktop.querySelector('.opacity-value');
     const showOpacity = () => { shown.textContent = Math.round(opacity.value * 100) + '%'; };
     opacity.value = settings.widget_opacity; showOpacity();
     opacity.oninput = showOpacity;
-    opacity.onchange = () => { settings.widget_opacity = parseFloat(opacity.value); save(); };
+    opacity.onchange = () => save('widget_opacity', parseFloat(opacity.value));
   })();
 })();
 """
@@ -1045,6 +1053,7 @@ def render_usage_widget():
 <p class="widget-new" id="widget-new">New replies since opened: <b>0</b></p>
 </div>
 <script>{USAGE_JS}
+fetch('/settings', {{ cache: 'no-store' }}).then(r => r.json()).then(setupWidgetPin).catch(() => {{}});
 // New replies since the app opened, per source; checked as often as the reply list.
 const newLine = document.getElementById('widget-new');
 async function checkNew() {{
@@ -1172,11 +1181,11 @@ def render(replies, hours=DEFAULT_HOURS):
 <link rel="stylesheet" href="/app.css"></head><body>
 <div class="orbit-scene" aria-hidden="true"></div>
 <header><div class="hwrap"><div class="line">
+<span class="grp"><label for="engine">Model</label><select id="engine" aria-label="Voice model"><button><selectedcontent></selectedcontent></button>{engine_options()}</select>
+<label for="voice">Language &amp; voice</label><select id="voice">{voices}</select>
+<span id="voice-state" class="voice-state" role="img" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><circle class="track" cx="10" cy="10" r="8"/><circle class="arc" cx="10" cy="10" r="8"/><path class="tick" d="M6.2 10.4l2.5 2.4 5-5.2"/></svg></span></span>
 <span class="grp"><label for="speed">Speed</label><input id="speed" type="range" min="0.5" max="3" step="0.05" aria-label="Speed"><span id="speedLabel"></span></span>
 <span class="grp seg" id="presets"></span>
-<span class="grp"><label for="engine">Model</label><select id="engine" aria-label="Voice model"><button><selectedcontent></selectedcontent></button>{engine_options()}</select>
-<label for="voice">Voice</label><select id="voice" aria-label="Voice">{voices}</select>
-<span id="voice-state" class="voice-state" role="img" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><circle class="track" cx="10" cy="10" r="8"/><circle class="arc" cx="10" cy="10" r="8"/><path class="tick" d="M6.2 10.4l2.5 2.4 5-5.2"/></svg></span></span>
 <span class="grp"><button id="refresh" title="Bring in new replies without reloading">🔄<span class="btn-text"> Refresh</span></button>
 <button type="button" id="auto-refresh" aria-label="Auto-refresh replies" aria-pressed="false">Auto</button>
 <span id="status"></span></span>
@@ -2152,6 +2161,43 @@ document.addEventListener('keydown', e => {
 
 
 USAGE_JS = r"""
+function setupWidgetPin(settings) {
+  if (typeof settings.widget_on_minimize !== 'boolean') return;
+  const pin = document.getElementById('widget-pin');
+  const box = document.querySelector('[data-setting="widget_on_minimize"]');
+  const storageKey = 'threadscast.widget_on_minimize';
+  let enabled;
+  function display(value) {
+    enabled = value;
+    pin.setAttribute('aria-pressed', String(value));
+    pin.title = value ? 'Turn off the floating widget when minimized' : 'Show the floating widget when minimized';
+    if (box) box.checked = value;
+  }
+  async function change(value) {
+    pin.disabled = true;
+    if (box) box.disabled = true;
+    try {
+      const response = await fetch('/settings', { method: 'POST', body: JSON.stringify({ widget_on_minimize: value }) });
+      if (!response.ok) throw Error();
+      display((await response.json()).widget_on_minimize);
+      localStorage.setItem(storageKey, String(enabled));
+    } catch {
+      display(enabled);
+      pin.title = 'Could not save widget settings. Try again.';
+    } finally {
+      pin.disabled = false;
+      if (box) box.disabled = false;
+    }
+  }
+  display(settings.widget_on_minimize);
+  pin.hidden = false;
+  pin.onclick = () => change(!enabled);
+  if (box) box.onchange = () => change(box.checked);
+  addEventListener('storage', event => {
+    if (event.key === storageKey) display(event.newValue === 'true');
+  });
+}
+
 const usagePanel = document.querySelector('.usage');
 const usageSources = usagePanel.querySelectorAll('[data-usage-source]');
 const usagePercent = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
