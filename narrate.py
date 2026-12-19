@@ -35,7 +35,7 @@ import local_voices
 from audio_cache import AudioCache
 from usage_limits import REFRESH_SECONDS, usage_snapshot
 
-VERSION = "1.9.0-rc.3"  # the app's version; packaging/build.py reads it from here
+VERSION = "1.9.0"  # the app's version; packaging/build.py reads it from here
 REPO = "k10czar/Threadscast"
 HOME = os.path.expanduser("~")
 PORT = 8765

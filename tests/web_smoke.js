@@ -124,6 +124,7 @@
   await player.onended();
   row('A').click();
   check(!row('A').matches('.heard') && card('A-0').matches('.heard'), 'partial thread');
+  check(getComputedStyle(row('A'), '::after').backdropFilter === 'none', 'partial thread keeps its color');
   const played = card('A-1').querySelector('p');
   check(getComputedStyle(played).opacity === '0.76' && getComputedStyle(prompt).opacity === '1', 'played contrast');
   played.classList.add('reading');
@@ -225,8 +226,17 @@
   await player.onended();
   check(row('B').matches('.heard') && badge().textContent === '3/4', 'independent thread progress');
   check(card('B-0').querySelectorAll('p.played').length === 4, 'silent lines count as read');
-  card('B-0').getAnimations().forEach(animation => animation.finish());
-  check(getComputedStyle(card('B-0')).filter === 'saturate(0.5)', 'completed card saturation');
+  const savedStyle = document.documentElement.dataset.theme;
+  for (const theme of ['orbit', 'dark', 'light', 'paper']) {
+    applyTheme(theme);
+    for (const tile of [card('B-0'), row('B')]) {
+      tile.getAnimations({subtree: true}).filter(a => a.transitionProperty === 'backdrop-filter').forEach(a => a.finish());
+      const overlay = getComputedStyle(tile, '::after');
+      check(getComputedStyle(tile).filter === 'none' && overlay.backdropFilter === 'saturate(0.2)' &&
+            overlay.pointerEvents === 'none', 'preserve stripe and fade completed content in ' + theme);
+    }
+  }
+  applyTheme(savedStyle);
   // Re-index the saved spoken part with a new separator and no saved separator IDs.
   const restored = card('B-0').cloneNode(true);
   restored.classList.remove('heard');

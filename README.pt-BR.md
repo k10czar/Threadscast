@@ -8,7 +8,7 @@ Ouça a resposta de um agente enquanto trabalha em outro projeto. O Threadscast 
 
 Quer acompanhar só o consumo? [Veja as cotas do Claude e do Codex](https://k10czar.github.io/Threadscast/pt-br/#usage) no widget flutuante do Windows, mesmo com a narração parada.
 
-![Prévia do Threadscast 1.9.0 com prompts e respostas de exemplo, luzes de atividade e cotas restantes](docs/threadscast.webp)
+![Threadscast 1.9.0 com prompts e respostas de exemplo, luzes de atividade e cotas restantes](docs/threadscast.webp)
 
 ## Como começar
 
@@ -26,7 +26,8 @@ Na atualização, permita que o instalador feche o app. Se uma versão antiga co
 | 🟠 Laranja piscando | O agente está trabalhando. |
 | 🔴 Vermelho piscando | O agente fez uma pergunta ou ficou três minutos sem atividade. Um comando demorado também pode causar esse aviso. |
 | 🟢 Verde fixo | A última resposta terminou e aguarda sua atenção. |
-| ✓ no cartão | Você ouviu todos os trechos. O cartão fica com metade da saturação. |
+| ✓ na resposta | Você ouviu todos os trechos. A resposta fica com 20% da saturação e a faixa lateral mantém a cor original. |
+| ✓ na barra lateral | Todas as respostas listadas da conversa foram ouvidas. A cor volta quando chega texto novo para ouvir. |
 
 Em **Settings → Threads → Clear the green light**, escolha quando apagar o verde no cartão e na barra lateral.
 
@@ -54,7 +55,7 @@ Em **Settings**, clique em **Suggest Feature** ao lado de **Privacy** para abrir
 
 ## Atalhos
 
-Estes são os padrões da prévia 1.9.0-rc.3. As versões 1.8.1 e 1.9.0-rc.2 usam **K / J** para os cartões e **R** para atualizar.
+Estes são os padrões do Threadscast 1.9.0. As versões 1.8.1 e 1.9.0-rc.2 usam **K / J** para os cartões e **R** para atualizar.
 
 Em **Settings → Shortcuts**, clique em uma tecla e pressione a nova. Backspace remove o atalho e **Reset** restaura os padrões. As teclas de mídia ficam livres para o player de música.
 

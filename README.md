@@ -6,7 +6,7 @@ Listen to your coding agents while you work. Pick a reply or click a paragraph t
 
 [Download for Windows x64](https://github.com/k10czar/Threadscast/releases/latest) · [Website and guides](https://k10czar.github.io/Threadscast/) · [Preview builds](https://k10czar.github.io/Threadscast/#preview) · [Português do Brasil](README.pt-BR.md) · [FAQ](#faq) · [Privacy](PRIVACY.md)
 
-<a href="docs/threadscast.webp"><img src="docs/threadscast.webp" align="right" width="460" alt="Threadscast 1.9.0 layout preview with example prompts, replies, status lights and remaining quotas"></a>
+<a href="docs/threadscast.webp"><img src="docs/threadscast.webp" align="right" width="460" alt="Threadscast 1.9.0 with example prompts, replies, status lights and remaining quotas"></a>
 
 Just tracking usage? [Keep Claude and Codex quotas visible](https://k10czar.github.io/Threadscast/#usage) in a floating Windows widget, even with playback off.
 
@@ -18,7 +18,7 @@ Just tracking usage? [Keep Claude and Codex quotas visible](https://k10czar.gith
 - 📊 **Usage remaining.** Compare the short and weekly account limits for Claude and Codex, with a countdown to the short limit's reset and the weekly reset time in your local time zone. The mark on each bar shows how much time is left before the reset: a bar that reaches past it means your usage will last at the current average pace. The app reads limits through the signed-in CLIs every two minutes while the page is open.
 - 🚦 **Thread activity.** A single dot in the top-right corner of each thread and its newest reply pulses orange while running, pulses red for a question or after three quiet minutes, and turns green for a completed reply. In **Settings → Threads → Clear the green light**, choose when to dismiss it on both the card and sidebar. The default is when any part of the latest answer starts playing. You can also clear it by hovering over the thread or latest reply, or require every part of that reply to finish playing. A long command can also trigger a red pulse. The top of the sidebar says how many are running, or that all are idle. The page checks every 5 seconds.
 - 🧭 **Navigation.** Select a thread to jump to its newest reply. Click it again to cycle through older replies. The selected thread has an outline, and each thread keeps its color across refreshes. The eye hides a thread.
-- ✓ **Played replies.** Each part fades when its audio finishes, in any voice or language. The counter beside the title shows completed parts. Lines containing only symbols, such as `---`, count as read without requesting audio. When every part is complete, a check mark replaces the counter and the card fades to half saturation. The sidebar shows a check mark once all listed replies with audio are complete.
+- ✓ **Played replies.** Each part fades when its audio finishes, in any voice or language. The counter beside the title shows completed parts. Lines containing only symbols, such as `---`, count as read without requesting audio. When every part is complete, a check mark replaces the counter and the card fades to 20% saturation while its stripe keeps the original color. The sidebar thread keeps its color until all listed replies are complete. New unread text brings the color back.
 - 💬 **Your prompts.** Expand a one-line preview to see your request or a follow-up in context. Press its play button to hear just that prompt. Reading or buffering replies skips prompts.
 - 🎨 **Same look as the panel.** Emoji, colored words (the `$\color{...}{...}$` LaTeX the panel renders), bold, code and tables are kept. The voice skips the emoji.
 - 🌍 **Themes.** System follows your device appearance, using the warm Paper theme for light mode and Orbit for dark mode. Choose Paper, Light, Orbit, or Dark in ⚙ Settings → Theme to save a manual preference. Orbit shifts a softened view of Earth and changes the color of the sky as you scroll.
@@ -134,7 +134,7 @@ Without VS Code, run `python narrate.py` from a terminal, a desktop shortcut or 
 
 ## ⌨️ Use
 
-These defaults apply to the 1.9.0-rc.3 preview. Versions 1.8.1 and 1.9.0-rc.2 use **K / J** for cards and **R** for refresh.
+These defaults apply to Threadscast 1.9.0. Versions 1.8.1 and 1.9.0-rc.2 use **K / J** for cards and **R** for refresh.
 
 In **Settings → Shortcuts**, click a key and press its replacement. Backspace clears it and **Reset** restores the defaults. Media keys stay available to your music player.
 

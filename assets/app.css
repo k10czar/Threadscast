@@ -202,7 +202,7 @@ header.c1 .btn-text, header.c2 #engine selectedcontent .engine-tag, header.c3 .l
 .ci .eye:hover, .ci .remove-doc:hover { background:#ffffff18; }
 .live { position:relative; display:inline-block; flex:none; width:.6em; height:.6em; border-radius:50%; }
 .live[hidden] { display:none; }
-.ci > .live, article > .live { position:absolute; top:.5em; right:.5em; z-index:1; }
+.ci > .live, article > .live { position:absolute; top:.5em; right:.5em; z-index:2; }
 article > .live { top:.7em; right:.7em; }
 .live[data-state="working"] { --led:#ff9500; animation:live-pulse 1.6s ease-in-out infinite; }
 .live[data-state="waiting"] { --led:#ff3b30; animation:live-pulse 1.1s ease-in-out infinite; }
@@ -249,9 +249,15 @@ article { position:relative; padding:clamp(.85rem, 2vw, 1.5rem); margin:0 0 1.1r
   background:linear-gradient(145deg, oklch(25% .049 var(--hue) / .97), #141b28f5 83%);
   box-shadow:0 .45rem 1.6rem #05081242; scroll-margin-top:calc(var(--hh, 6em) + 1rem);
   transition:box-shadow .25s; }
-article.heard { filter:saturate(.5); }
+/* Filter inside the border, below the live LED. Keep the thread stripe in full color. */
+article { isolation:isolate; }
+.ci::after, article::after {
+  content:""; position:absolute; inset:0; z-index:1; pointer-events:none;
+  border-radius:inherit;
+}
+.ci.heard::after, article.heard::after { backdrop-filter:saturate(.2); }
 @media (prefers-reduced-motion: no-preference) {
-  article { transition:box-shadow .25s, filter .55s ease-out; }
+  .ci::after, article::after { transition:backdrop-filter .55s ease-out; }
   article .listen-progress { transition:background-color .4s, border-color .4s; }
 }
 article.heard .listen-progress {
