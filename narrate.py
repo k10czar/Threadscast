@@ -35,7 +35,7 @@ import local_voices
 from audio_cache import AudioCache
 from usage_limits import REFRESH_SECONDS, usage_snapshot
 
-VERSION = "1.7.1"  # the app's version; packaging/build.py reads it from here
+VERSION = "1.8.0"  # the app's version; packaging/build.py reads it from here
 REPO = "k10czar/Threadscast"
 HOME = os.path.expanduser("~")
 PORT = 8765
@@ -339,6 +339,11 @@ def codex_titles():
     return names
 
 
+def codex_user_session(payload):
+    source = payload.get("source")
+    return payload.get("thread_source", "user") == "user" and not (isinstance(source, dict) and "subagent" in source)
+
+
 def codex_turns(transcript):
     """A Codex rollout's (title, project, turns), like turns(). A turn runs from task_started to
     the next one; its text is every assistant message in it (commentary and final answer).
@@ -362,8 +367,7 @@ def codex_turns(transcript):
                 continue
             kind, payload = entry.get("type"), entry.get("payload") or {}
             if kind == "session_meta":
-                source = payload.get("source")
-                if payload.get("thread_source", "user") != "user" or (isinstance(source, dict) and "subagent" in source):
+                if not codex_user_session(payload):
                     return None
                 sid, project = payload.get("id"), payload.get("cwd")
             elif kind == "response_item" and payload.get("role") == "user" and not imported:
@@ -527,9 +531,11 @@ def doc_replies():
 
 
 SESSION_CACHE = {}  # path -> ((mtime_ns, size), parsed)
-RECENT_SESSIONS = 15  # conversations shown: the ones answered most recently, across projects and apps
 PER_SESSION = 10  # latest replies shown per conversation
-CANDIDATES = 50  # transcripts written most recently, read to find those conversations
+THREAD_HOURS = {1: "1 hour", 3: "3 hours", 6: "6 hours", 12: "12 hours", 24: "24 hours",
+                48: "2 days", 72: "3 days", 168: "7 days"}
+DEFAULT_HOURS = 24
+INTERACTION_CACHE = {}  # path -> (file stamp, last interaction in seconds or None for internal sessions)
 
 
 def file_stamp(path):
@@ -540,29 +546,67 @@ def file_stamp(path):
 
 
 def transcripts():
-    """(path, app) of the most recently written sessions: Claude Code and Codex together."""
+    """All local sessions. Open Windows files can have stale modification times."""
     found = [(p, "claude") for p in glob.glob(os.path.join(HOME, ".claude", "projects", "*", "*.jsonl"))]
     found += [(p, "codex") for p in glob.glob(os.path.join(CODEX_DIR, "sessions", "*", "*", "*", "*.jsonl"))]
 
-    def written(f):
-        try:
-            return os.path.getmtime(f[0])
-        except OSError:  # moved or deleted since the glob (Codex archives sessions)
-            return 0
-    found.sort(key=written, reverse=True)
-    return found[:CANDIDATES]
+    return found
 
 
-def recent_replies():
-    """The latest replies of the most recently answered sessions, newest first. Sessions are
-    ranked by their last reply, not by file time: tools touch transcripts without answering.
-    Each reply knows its session and whether its previous and next replies are shown."""
-    sessions = []
+def last_interaction(path, app, stamp):
+    """Read just the session header and last timestamped interaction, even for large rollouts."""
+    with open(path, "rb") as f:
+        if app == "codex":
+            try:
+                first = json.loads(f.readline())
+            except ValueError:
+                first = {}
+            if first.get("type") == "session_meta" and not codex_user_session(first.get("payload") or {}):
+                return None
+        # Expand backwards if a long tool result or a partially written line fills the tail.
+        size = stamp[1]
+        window = 8192
+        while size:
+            start = max(0, size - window)
+            f.seek(start)
+            if start:
+                f.readline()
+            for line in reversed(f.readlines()):
+                try:
+                    entry = json.loads(line)
+                    if not isinstance(entry, dict) or entry.get("type") not in (
+                            "user", "assistant", "response_item", "event_msg"):
+                        continue
+                    timestamp = entry.get("timestamp")
+                    if isinstance(timestamp, str):
+                        return datetime.fromisoformat(timestamp.replace("Z", "+00:00")).timestamp()
+                except (ValueError, OverflowError, OSError):
+                    continue
+            if not start:
+                break
+            window *= 2
+    return stamp[0] / 1e9  # legacy transcripts without event timestamps
+
+
+def active_transcripts(hours):
+    cutoff = time.time() - hours * 3600
     for path, app in transcripts():
         try:
             stamp = file_stamp(path)
+            cached = INTERACTION_CACHE.get(path)
+            if not cached or cached[0] != stamp:
+                cached = (stamp, last_interaction(path, app, stamp))
+                INTERACTION_CACHE[path] = cached
         except OSError:
-            continue
+            continue  # moved or archived during the scan
+        if cached[1] is not None and cached[1] >= cutoff:
+            yield path, app, stamp, cached[1]
+
+
+def recent_replies(hours=DEFAULT_HOURS):
+    """Keep the latest replies from every conversation active in the selected interval."""
+    replies = []
+    for path, app, stamp, interaction in active_transcripts(hours):
         cached = SESSION_CACHE.get(path)
         if not cached or cached[0] != stamp:
             try:
@@ -573,34 +617,32 @@ def recent_replies():
             SESSION_CACHE[path] = cached
         if not cached[1] or not cached[1][2]:
             continue  # a Codex thread it started by itself, or no reply yet
-        sessions.append((path, app, cached[1]))
-    sessions.sort(key=lambda s: s[2][2][-1][0], reverse=True)
-    replies = []
-    for path, app, (title, project, session_turns) in sessions[:RECENT_SESSIONS]:
+        title, project, session_turns = cached[1]
         sid = os.path.splitext(os.path.basename(path))[0]
+        active_at = datetime.fromtimestamp(interaction, timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
         for n in range(max(0, len(session_turns) - PER_SESSION), len(session_turns)):
             when, md, prompts = session_turns[n]
             replies.append({"sid": sid, "n": n, "count": len(session_turns), "title": title, "app": app,
-                            "project": project, "when": when, "md": md, "prompts": prompts})
-    replies += doc_replies()  # outside the thread limit, so busy conversations never push a document out
-    replies.sort(key=lambda r: r["when"], reverse=True)
+                            "project": project, "when": when, "md": md, "prompts": prompts,
+                            "active_at": max(when, active_at) if n == len(session_turns) - 1 else when})
+    replies += doc_replies()  # documents stay visible regardless of their age
+    replies.sort(key=lambda r: r.get("active_at", r["when"]), reverse=True)
     shown = {(r["sid"], r["n"]) for r in replies}
     for r in replies:
+        r.pop("active_at", None)  # activity alone does not change a reply's revision
         r["prev"] = (r["sid"], r["n"] - 1) in shown
         r["next"] = (r["sid"], r["n"] + 1) in shown
     return replies
 
 
-BUSY_CACHE = {}  # path -> ((mtime_ns, size), whether its last turn is still open)
+BUSY_CACHE = {}  # path -> ((mtime_ns, size), last turn state)
 ACTIVITY_TAIL = 256 * 1024  # bytes read from the end of a transcript to find its last turn's state
 QUIET_SECONDS = 180  # an open turn with no writes for this long is waiting (a permission prompt, a long command)
 STALE_SECONDS = 30 * 60  # past this an open turn is taken as abandoned (the app was closed mid-turn)
 
 
-def turn_open(path, app):
-    """Whether the session's last turn has not finished: Claude Code's last message is a prompt,
-    a tool result or a reply that asked for a tool; Codex has a task_started with no task_complete
-    or turn_aborted after it. Reads the end of the file, or all of it when the end says nothing."""
+def turn_state(path, app):
+    """Read the last known turn state, scanning past the tail only if necessary."""
     def scan(lines):
         state = None
         for line in lines:
@@ -610,28 +652,44 @@ def turn_open(path, app):
                 continue
             kind = entry.get("type")
             if app == "codex":
-                event = (entry.get("payload") or {}).get("type") if kind == "event_msg" else None
-                if event == "task_started":
-                    state = True
-                elif event in ("task_complete", "turn_aborted"):
-                    state = False
+                payload = entry.get("payload") or {}
+                event = payload.get("type")
+                if kind == "event_msg":
+                    if event == "task_started":
+                        state = "working"
+                    elif event == "task_complete":
+                        state = "finished"
+                    elif event == "turn_aborted":
+                        state = "interrupted"
+                elif kind == "response_item" and event == "function_call" and payload.get("name") == "request_user_input":
+                    state = "waiting"
+                    question = payload.get("call_id")
+                elif kind == "response_item" and event == "function_call_output" and state == "waiting" and payload.get("call_id") == question:
+                    state = "working"
                 continue
             message = entry.get("message") or {}
             content = message.get("content")
             if kind == "assistant":
-                state = message.get("stop_reason") == "tool_use"
+                reason = message.get("stop_reason")
+                if reason == "tool_use":
+                    asking = any(isinstance(b, dict) and b.get("name") == "AskUserQuestion" for b in content or [])
+                    state = "waiting" if asking else "working"
+                elif reason in ("end_turn", "stop_sequence"):
+                    state = "finished"
+                elif reason:
+                    state = "interrupted"
             elif kind == "user" and not entry.get("isMeta"):
                 if isinstance(content, list) and content and all(
                         isinstance(b, dict) and b.get("type") == "tool_result" for b in content):
-                    state = True
+                    state = "working"
                 else:
                     texts = [content] if isinstance(content, str) else [
                         b.get("text", "") for b in content or [] if isinstance(b, dict) and b.get("type") == "text"]
                     text = "\n".join(texts).strip()
                     if text.startswith("[Request interrupted"):
-                        state = False
+                        state = "interrupted"
                     elif text and not text.startswith("<"):  # local commands (<command-name>...) get no reply
-                        state = True
+                        state = "working"
         return state
 
     with open(path, "rb") as f:
@@ -642,26 +700,27 @@ def turn_open(path, app):
         if state is None and size > ACTIVITY_TAIL:
             f.seek(0)
             state = scan(f.read().decode("utf-8", errors="replace").splitlines())
-    return bool(state)
+    return state
 
 
-def activity():
-    """sid -> "working" (an open turn written to lately) or "waiting" (an open turn gone quiet),
-    for the recently written sessions; finished and abandoned ones are left out."""
+def activity(hours=DEFAULT_HOURS):
+    """Report confirmed completions and recent open turns, excluding abandoned ones."""
     now, states = time.time(), {}
-    for path, app in transcripts():
+    for path, app, stamp, interaction in active_transcripts(hours):
         try:
-            stamp = file_stamp(path)
-            mtime = stamp[0] / 1e9
             cached = BUSY_CACHE.get(path)
             if not cached or cached[0] != stamp:
-                cached = (stamp, turn_open(path, app))
+                cached = (stamp, turn_state(path, app))
                 BUSY_CACHE[path] = cached
         except OSError:
             continue
-        age = now - mtime
-        if cached[1] and age < STALE_SECONDS:
-            states[os.path.splitext(os.path.basename(path))[0]] = "working" if age < QUIET_SECONDS else "waiting"
+        age = now - interaction
+        state = cached[1]
+        sid = os.path.splitext(os.path.basename(path))[0]
+        if state == "finished":
+            states[sid] = state
+        elif state in ("working", "waiting") and age < STALE_SECONDS:
+            states[sid] = "waiting" if age >= QUIET_SECONDS else state
     return states
 
 
@@ -779,6 +838,13 @@ def usage_panel(docs=False):
 SETTINGS_JS = r"""
 (() => {
   const btn = document.getElementById('settings-btn'), panel = document.getElementById('settings');
+  const hours = document.getElementById('thread-hours');
+  hours.onchange = async () => {
+    document.cookie = `threadscast_hours=${hours.value}; Max-Age=31536000; Path=/; SameSite=Strict`;
+    hours.disabled = true;
+    try { await refresh(); await checkActivity(); }
+    finally { hours.disabled = false; }
+  };
   let endCapture = () => {};
   const toggle = open => {
     if (!open) endCapture();
@@ -983,16 +1049,16 @@ async function checkNew() {{
   }} catch (e) {{}}
 }}
 checkNew(); setInterval(checkNew, 15000);
-// Threads still answering, like the dots in the app's sidebar: green while any runs, amber when only quiet ones are open.
+// The widget counts open turns only.
 const activityLine = document.getElementById('widget-activity');
 async function checkActivity() {{
   try {{
     const states = Object.values(await (await fetch('/activity', {{ cache: 'no-store' }})).json());
-    const working = states.filter(s => s === 'working').length, waiting = states.length - working;
+    const working = states.filter(s => s === 'working').length, waiting = states.filter(s => s === 'waiting').length;
     const dot = activityLine.querySelector('.live');
-    dot.hidden = !states.length;
+    dot.hidden = !working && !waiting;
     dot.dataset.state = working ? 'working' : waiting ? 'waiting' : '';
-    activityLine.querySelector('.text').textContent = states.length
+    activityLine.querySelector('.text').textContent = working || waiting
       ? [working && `${{working}} running`, waiting && `${{waiting}} waiting`].filter(Boolean).join(' · ')
       : 'All idle';
   }} catch (e) {{}}
@@ -1014,7 +1080,15 @@ addEventListener('pywebviewready', () => {{
 </body></html>"""
 
 
-def render(replies):
+def thread_hours(cookie):
+    match = re.search(r"(?:^|;\s*)threadscast_hours=(\d{1,3})(?:;|$)", cookie)
+    hours = int(match[1]) if match else DEFAULT_HOURS
+    return hours if hours in THREAD_HOURS else DEFAULT_HOURS
+
+
+def render(replies, hours=DEFAULT_HOURS):
+    windows = "".join(f'<option value="{h}"{" selected" if h == hours else ""}>{label}</option>'
+                      for h, label in THREAD_HOURS.items())
     hues = hue_slots(replies)
     items = []
     for r in replies:
@@ -1112,6 +1186,9 @@ def render(replies):
 <a class="update-link" target="_blank" rel="noopener noreferrer">Open the release page</a>
 </div>
 <div class="settings" id="settings" hidden role="dialog" aria-label="Settings">
+<h3>Threads</h3>
+<label>Active in the last <select id="thread-hours">{windows}</select></label>
+<p class="note">Based on the latest interaction. Documents stay visible.</p>
 <div id="desktop-settings" hidden>
 <h3>🖥️ App</h3>
 <label><input type="checkbox" data-setting="widget_on_minimize"> Show the usage widget when the app is minimized</label>
@@ -1421,9 +1498,15 @@ function spoken(el) {
   const text = el.tagName === 'TR' ? [...el.cells].map(c => c.textContent).join(', ') : el.textContent;
   return text.replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}\u{20E3}]/gu, '').replace(/\s+/g, ' ').trim();
 }
-function speechBlocks(article) {
+function replyBlocks(article) {
   return [...article.querySelectorAll('h2,h3,h4,p,li,tr')]
-    .filter(el => !el.closest('.prompt') && spoken(el));
+    .filter(el => !el.closest('.prompt'));
+}
+function hasSpeech(text) {
+  return /[\p{L}\p{N}]/u.test(text);
+}
+function speechBlocks(article) {
+  return replyBlocks(article).filter(el => hasSpeech(spoken(el)));
 }
 // The active button shows what a click does now: pause while playing, play while paused.
 function sayIcons() {
@@ -1468,7 +1551,15 @@ function readFrom(article, startEl, prompt = false) {
     }
   }
   const blocks = prompt ? promptBlocks : speechBlocks(article);
-  let i = Math.max(0, blocks.indexOf(startEl));
+  // Starting on a separator continues from the next spoken line.
+  let i = 0;
+  if (!prompt && startEl) {
+    while (i < blocks.length && (blocks[i].compareDocumentPosition(startEl) & Node.DOCUMENT_POSITION_FOLLOWING)) i++;
+  }
+  if (!prompt && !blocks.length) {
+    replyHistory.finish(article, null);
+    return;
+  }
   const button = prompt ? startEl.closest('.prompt').querySelector('.prompt-play') : article.querySelector('.say');
   button.classList.add('on'); button.textContent = '⏸';
   let failures = 0, queued = false;
@@ -1505,7 +1596,7 @@ function readFrom(article, startEl, prompt = false) {
     if (mine !== run) return;
     failures = 0;
     player.src = URL.createObjectURL(audio); player.defaultPlaybackRate = rate; player.playbackRate = rate;
-    if (!prompt) player.onplaying = () => { if (mine === run) replyHistory.markSeen(article); };
+    if (!prompt) player.onplaying = () => { if (mine === run) replyHistory.markStarted(article); };
     player.onended = () => {
       if (mine !== run) return;
       if (!prompt) replyHistory.finish(article, el);
@@ -1686,30 +1777,42 @@ function buildSide() {
   document.dispatchEvent(new Event('replies-updated'));
 }
 
-// Which threads are still answering: a dot on each thread (green while its transcript is being
-// written, amber when its turn is open but quiet, e.g. a permission prompt) and a summary above.
-const ACTIVITY_LABELS = { working: 'Running', waiting: 'Turn open, quiet for a few minutes (a permission prompt or a long command?)' };
+const ACTIVITY_LABELS = {
+  working: 'Running',
+  waiting: 'May need your input or be running a long command',
+  finished: 'Finished · not played yet'
+};
 let latestActivity = {};
 function showActivity() {
   let working = 0, waiting = 0;
-  for (const state of Object.values(latestActivity)) state === 'working' ? working++ : waiting++;
+  for (const state of Object.values(latestActivity)) {
+    if (state === 'working') working++;
+    if (state === 'waiting') waiting++;
+  }
+  // Both dots reflect the same reply, even if an older reply is still unseen.
+  const newest = new Map();
+  list.querySelectorAll(':scope > article').forEach(card => {
+    if (!newest.has(card.dataset.sid)) newest.set(card.dataset.sid, card);
+  });
+  function pending(sid) {
+    const state = latestActivity[sid];
+    const card = newest.get(sid);
+    if (state === 'finished' && (!card || replyHistory.hasStarted(card))) return null;
+    return state;
+  }
   conversations.querySelectorAll('.ci').forEach(item => {
-    const state = latestActivity[item.dataset.sid], dot = item.querySelector('.live');
+    const state = pending(item.dataset.sid), dot = item.querySelector('.live');
     dot.hidden = !state;
     dot.dataset.state = state || '';
     dot.title = state ? ACTIVITY_LABELS[state] : '';
     dot.setAttribute('aria-label', dot.title);
   });
-  // The same dot on the thread's newest reply card, the one still being written.
-  const newest = new Map();
-  list.querySelectorAll(':scope > article').forEach(card => {
-    if (!newest.has(card.dataset.sid)) newest.set(card.dataset.sid, card);
-  });
   list.querySelectorAll(':scope > article > .live').forEach(dot => {
-    if (newest.get(dot.parentElement.dataset.sid) !== dot.parentElement || !latestActivity[dot.parentElement.dataset.sid]) dot.remove();
+    const { sid } = dot.parentElement.dataset;
+    if (newest.get(sid) !== dot.parentElement || !pending(sid)) dot.remove();
   });
   newest.forEach((card, sid) => {
-    const state = latestActivity[sid];
+    const state = pending(sid);
     if (!state) return;
     let dot = card.querySelector(':scope > .live');
     if (!dot) { dot = document.createElement('span'); dot.className = 'live'; dot.setAttribute('role', 'img'); card.prepend(dot); }
@@ -2051,8 +2154,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, "application/json", json.dumps(setup).encode())
         if self.path == "/ping":
             return self._send(200, "text/plain", b"narrate")
+        hours = thread_hours(self.headers.get("Cookie", ""))
         if self.path == "/activity":
-            return self._send(200, "application/json", json.dumps(activity()).encode())
+            return self._send(200, "application/json", json.dumps(activity(hours)).encode())
         if self.path == "/new-replies":
             return self._send(200, "application/json", json.dumps(new_since_open()).encode())
         if self.path == "/usage":
@@ -2067,7 +2171,7 @@ class Handler(BaseHTTPRequestHandler):
             with open(path, "rb") as f:
                 return self._send(200, content_type, f.read())
         if self.path == "/stamp":
-            replies = recent_replies()
+            replies = recent_replies(hours)
             stamps = {}
             for app in SOURCE_LABELS:
                 cards = [r for r in replies if r["app"] == app]
@@ -2076,7 +2180,7 @@ class Handler(BaseHTTPRequestHandler):
                 digest = hashlib.sha1(json.dumps(content, ensure_ascii=False).encode()).hexdigest()[:8]
                 stamps[app] = ids + "," + digest
             return self._send(200, "application/json", json.dumps({"stamps": stamps}).encode())
-        self._send(200, "text/html; charset=utf-8", render(recent_replies()).encode("utf-8"))
+        self._send(200, "text/html; charset=utf-8", render(recent_replies(hours), hours).encode("utf-8"))
 
     def do_POST(self):
         global last_hit

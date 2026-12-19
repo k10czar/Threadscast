@@ -195,18 +195,15 @@ header.c1 .btn-text, header.c2 #engine selectedcontent .engine-tag, header.c3 .l
 .live[hidden] { display:none; }
 .ci > .live, article > .live { position:absolute; top:.5em; right:.5em; z-index:1; }
 article > .live { top:.7em; right:.7em; }
-.live[data-state="working"] { background:#34c759; box-shadow:0 0 0 2px #34c75938; animation:live-pulse 1.6s ease-in-out infinite; }
-.live[data-state="waiting"] { background:#ffb020; box-shadow:0 0 0 2px #ffb02038; }
-@keyframes live-pulse { 50% { box-shadow:0 0 0 5px #34c75900; opacity:.55; } }
+.live[data-state="working"] { background:#ff3b30; box-shadow:0 0 0 2px #ff3b3038; animation:live-pulse 1.6s ease-in-out infinite; }
+.live[data-state="waiting"] { background:#ffcc00; box-shadow:0 0 0 2px #ffcc0038; }
+.live[data-state="finished"] { background:#34c759; box-shadow:0 0 0 2px #34c75938; }
+@keyframes live-pulse { 50% { box-shadow:0 0 0 5px #ff3b3000; opacity:.55; } }
 @media (prefers-reduced-motion: reduce) { .live[data-state="working"] { animation:none; } }
 .ci.off .tt { color:var(--muted); text-decoration:line-through; }
 .ci.off .eye { color:#f0bbaa; }
 #empty { margin:1.4em 0; color:var(--muted); }
 article.hid { display:none; }
-.ci.unseen .tt::before, article.unseen .title::before {
-  content:""; display:inline-block; width:.54em; height:.54em; margin-right:.42em;
-  border-radius:50%; background:#ff3b30; vertical-align:.1em; box-shadow:0 0 0 2px #ff3b3038;
-}
 .ci.heard:not(.off) .tt, article.heard .ch .title {
   color:color-mix(in srgb, var(--thread-title) 52%, var(--muted));
 }
@@ -223,6 +220,15 @@ article { position:relative; padding:clamp(.85rem, 2vw, 1.5rem); margin:0 0 1.1r
   background:linear-gradient(145deg, oklch(25% .049 var(--hue) / .97), #141b28f5 83%);
   box-shadow:0 .45rem 1.6rem #05081242; scroll-margin-top:calc(var(--hh, 6em) + 1rem);
   transition:box-shadow .25s; }
+article.heard { filter:saturate(.5); }
+@media (prefers-reduced-motion: no-preference) {
+  article { transition:box-shadow .25s, filter .55s ease-out; }
+  article .listen-progress { transition:background-color .4s, border-color .4s; }
+}
+article.heard .listen-progress {
+  background-color:color-mix(in srgb, var(--thread) 18%, transparent);
+  border-color:var(--thread);
+}
 article.flash { box-shadow:0 0 0 2px var(--thread), 0 .45rem 1.6rem #05081242; }
 article > :not(.ch) { max-width:max(108ch, 63vw); }
 article > :last-child { margin-bottom:0; }

@@ -10,6 +10,12 @@
   check(dot('A').dataset.state === 'working' && dot('B').dataset.state === 'waiting' && !dot('A').hidden
         && card('A-1').querySelector(':scope > .live') && !card('A-0').querySelector('.live')
         && document.querySelector('.activity-summary').textContent.includes('1 running · 1 waiting'), 'activity');
+  check(getComputedStyle(dot('A')).backgroundColor === 'rgb(255, 59, 48)'
+        && getComputedStyle(dot('B')).backgroundColor === 'rgb(255, 204, 0)', 'running and waiting colors');
+  latestActivity = { A: 'finished' };
+  showActivity();
+  check(!dot('A').hidden && card('A-1').querySelector('.live')
+        && dot('B').hidden && document.querySelector('.activity-summary').textContent === 'All idle', 'finished unplayed reply');
   for (const id of ['A-1', 'A-0', 'B-0', 'A-1']) {
     row(id[0]).click();
     check(navCard.id === id && row(id[0]).matches('.selected'), 'navigation ' + id);
@@ -28,7 +34,7 @@
   await tick();
   check(requests[0].startsWith('Question') && !card('A-1').matches('.heard'), 'prompt playback');
   await player.onended();
-  check(requests.length === 2, 'prompt continuation');
+  check(requests.length === 2 && !dot('A').hidden, 'prompt playback keeps green');
   stop();
   const segments = () => speechBlocks(card('A-1'));
   const badge = () => card('A-1').querySelector('.listen-progress');
@@ -38,6 +44,8 @@
   segments()[0].click();
   await tick();
   check(!document.querySelector('.played') && badge().hidden, 'starting does not finish');
+  check(dot('A').hidden && !card('A-1').querySelector('.live'), 'legacy playback start clears green');
+  await checkActivity();
   await player.onended();
   const interrupted = player.onended;
   stop();
@@ -45,6 +53,9 @@
   check(badge().textContent === '1/3' && card('A-1').querySelectorAll('.played').length === 1,
         'interrupted second block remains pending');
   row('B').click();
+  card('B-0').querySelector('.say').click();
+  await tick();
+  stop();
   card('A-0').querySelector('.say').click();
   await tick();
   await player.onended();
@@ -58,6 +69,9 @@
   await refresh();
   check(a === color('A') && b === color('B') && ![a,b].includes(color('C')), 'stable colors');
   check(row('A').matches('.unseen:not(.heard)') && card('A-2').matches('.unseen'), 'new reply');
+  check(getComputedStyle(row('A').querySelector('.tt'), '::before').content === 'none'
+        && getComputedStyle(card('A-2').querySelector('.title'), '::before').content === 'none'
+        && card('A-2').querySelector('.live') && !card('A-1').querySelector('.live'), 'single activity dot');
   check(badge().textContent === '1/3' && !card('C-0').matches('.unseen'), 'preserve history');
   segments()[2].click();
   await tick();
@@ -68,22 +82,38 @@
   await player.onended();
   stop();
   check(card('A-1').matches('.heard') && badge().textContent === '✓', 'every part finished');
+  latestActivity = { A: 'finished', B: 'waiting' };
+  showActivity();
+  check(!dot('A').hidden && getComputedStyle(dot('A')).backgroundColor === 'rgb(52, 199, 89)'
+        && card('A-2').querySelector('.live').dataset.state === 'finished', 'finished unread reply');
   document.hasFocus = () => true;
   showHeader(card('A-2').querySelector('.ch'));
-  document.dispatchEvent(new Event('visibilitychange'));
+  window.dispatchEvent(new Event('focus'));
   await new Promise(resolve => setTimeout(resolve, 1800));
-  check(!row('A').matches('.unseen, .heard'), 'seen but not played');
+  check(!row('A').matches('.unseen, .heard') && !dot('A').hidden && card('A-2').querySelector('.live'),
+        'viewing keeps green without playback');
+  requests.length = 0;
   card('A-2').querySelector('.say').click();
   await tick();
-  await player.onended();
+  check(!requests.length && card('A-2').matches('.heard'), 'symbols-only reply finishes silently');
   buildSide();
   check(row('A').matches('.heard:not(.unseen)'), 'persisted progress');
   await refresh();
   check(badge().textContent === '3/4' && !row('A').matches('.heard'), 'new paragraph reopens reply');
   check([...list.querySelectorAll(':scope > article')].map(c => c.id).join() === 'B-0,A-2,A-1,A-0,C-0',
         'grown card moves to its time');
+  latestActivity = { A: 'finished', B: 'finished' };
+  showActivity();
+  check(dot('A').hidden && !dot('B').hidden, 'only updated reply is pending');
+  row('B').click();
+  buildSide();
+  check(!dot('B').hidden && card('B-0').querySelector('.live') && !card('B-0').matches('.heard'),
+        'opening keeps green across sidebar rebuilds');
   const last = segments().at(-1);
   player.play = async () => { throw new Error('Simulated playback failure'); };
+  card('B-0').querySelector('.say').click();
+  await tick();
+  check(!dot('B').hidden, 'failed playback keeps green');
   last.click();
   await tick();
   check(!last.matches('.played') && badge().textContent === '3/4', 'failed playback stays pending');
@@ -91,12 +121,27 @@
   last.click();
   await tick();
   const lateEnd = player.onended;
+  requests.length = 0;
   card('B-0').querySelector('.say').click();
   await tick();
+  check(requests.join() === 'Olá 42!', 'skip separators in playback and prefetch');
+  check(dot('B').hidden && !card('B-0').querySelector('.live'), 'first audible line clears green immediately');
+  buildSide();
+  check(dot('B').hidden, 'playback start persists before completion');
   lateEnd();
   check(!last.matches('.played') && !card('B-0').matches('.heard'), 'switch cancels previous part');
   await player.onended();
   check(row('B').matches('.heard') && badge().textContent === '3/4', 'independent thread progress');
+  check(card('B-0').querySelectorAll('p.played').length === 4, 'silent lines count as read');
+  card('B-0').getAnimations().forEach(animation => animation.finish());
+  check(getComputedStyle(card('B-0')).filter === 'saturate(0.5)', 'completed card saturation');
+  // Re-index the saved spoken part with a new separator and no saved separator IDs.
+  const restored = card('B-0').cloneNode(true);
+  restored.classList.remove('heard');
+  restored.appendChild(document.createElement('p')).textContent = '---';
+  card('B-0').replaceWith(restored);
+  buildSide();
+  check(restored.matches('.heard') && restored.lastChild.matches('.played'), 'restore old progress');
   const ahead = [];
   audioFor = async (text, prefetch) => { if (prefetch) ahead.push(text); return new Blob(['fixture']); };
   const long = speechBlocks(card('C-0')).map(spoken);
@@ -104,5 +149,13 @@
   for (let k = 0; k < 4; k++) await tick();
   check(long.length === 8 && ahead.join() === long.slice(1).join(), 'whole reply buffered ahead');
   stop();
+  const hours = document.getElementById('thread-hours');
+  check(hours.value === '24', 'default activity window');
+  hours.value = '1';
+  await hours.onchange();
+  check(row('B') && !row('A') && !row('C'), 'narrow activity window');
+  hours.value = '72';
+  await hours.onchange();
+  check(row('A') && row('C') && document.cookie.includes('threadscast_hours=72'), 'restore and remember window');
   document.title = 'PASS';
 })().catch(error => document.title = 'FAIL ' + error.stack);

@@ -45,15 +45,32 @@ const replyHistory = (() => {
     summarize(groups.get(article.dataset.sid));
   }
 
+  // A reply can grow after playback, so acknowledge only the version that played.
+  const playbackStamp = article => 'played:' + article.dataset.when;
+  function hasStarted(article) {
+    return read(key(article)) === playbackStamp(article);
+  }
+
+  function markStarted(article) {
+    if (!article.isConnected || hasStarted(article)) return;
+    markSeen(article);
+    save(key(article), playbackStamp(article));
+    showActivity();
+  }
+
   // A changed block needs a fresh listen. Identical lines have independent
   // occurrence numbers, and appending text keeps prior completion intact.
   function indexParts(article) {
     if (parts.has(article)) return parts.get(article);
     const occurrences = new Map();
     const blocks = new Map();
-    for (const el of speechBlocks(article)) {
+    for (const el of replyBlocks(article)) {
       let hash = 2166136261;
       const text = spoken(el);
+      if (!hasSpeech(text)) {
+        blocks.set(el, null);
+        continue;
+      }
       for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 16777619);
       const count = occurrences.get(hash) || 0;
       occurrences.set(hash, count + 1);
@@ -63,17 +80,21 @@ const replyHistory = (() => {
     return blocks;
   }
 
-  function progress(article, finished = null) {
+  function progress(article, finished) {
     const blocks = indexParts(article);
     const done = new Set((read(progressKey(article)) || '').split(',').filter(Boolean));
-    if (finished && blocks.has(finished)) {
-      done.add(blocks.get(finished));
+    // A play request with no audio marks a symbols-only card complete.
+    if ((finished === null && blocks.size) || blocks.has(finished)) {
+      done.add(finished === null ? 'silent' : blocks.get(finished));
       save(progressKey(article), [...done].join(','));
     }
+    // Silent lines need no audio, including in previously saved progress.
+    const started = done.has('silent') || [...blocks.values()].some(id => done.has(id));
     let count = 0;
     for (const [el, id] of blocks) {
-      el.classList.toggle('played', done.has(id));
-      if (done.has(id)) count++;
+      const played = id === null ? started : done.has(id);
+      el.classList.toggle('played', played);
+      if (played) count++;
     }
     const complete = count > 0 && count === blocks.size;
     article.classList.toggle('silent', !blocks.size);
@@ -87,7 +108,7 @@ const replyHistory = (() => {
 
   function finish(article, block) {
     if (!article.isConnected) return;
-    markSeen(article);
+    markStarted(article);
     progress(article, block);
     summarize(groups.get(article.dataset.sid));
   }
@@ -147,6 +168,9 @@ const replyHistory = (() => {
         // Legacy 'heard' meant playback started somewhere, never proof of completion.
         card.classList.toggle('unseen', unseen);
         progress(card);
+        if (state === 'heard' || (state === 'seen' && card.querySelector('.played'))) {
+          save(key(card), playbackStamp(card));
+        }
         if (unseen) observer.observe(card.querySelector('.ch'));
         else if (!state && initial) save(key(card), 'seen');
       }
@@ -162,5 +186,5 @@ const replyHistory = (() => {
       summarize(group);
     }
   }
-  return { sync, decorate, markSeen, finish };
+  return { sync, decorate, markStarted, hasStarted, finish };
 })();

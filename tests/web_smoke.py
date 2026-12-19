@@ -1,6 +1,6 @@
 """Run from the project root with python -m tests.web_smoke on Windows.
 
-Use the dev task's command with a synthetic source, a throwaway Edge profile
+Use the dev task's command when available, with a synthetic source, a throwaway Edge profile
 and no calls to real voice engines, account limits or update services.
 """
 import json
@@ -29,8 +29,10 @@ class Fixture(n.Handler):
             return super().do_GET()
         if self.path == '/':
             rows = [reply('A', 1, 2024), reply('B', 0, 2023), reply('A', 0, 2022)]
+            rows[1]['md'] = '---\nOlá 42!\n———\n...'
             if Fixture.visits:
                 rows = [reply('A', 2, 2099), *rows, reply('C', 0, 2021)]
+                rows[0]['md'] = '---\n…\n✨'
                 rows[1]['count'] = 3  # Force replacement of the partially played card.
                 rows[-1]['md'] = '\n'.join(f'Part {k}' for k in range(8))  # longer than a few blocks
             if Fixture.visits >= 2:
@@ -38,7 +40,10 @@ class Fixture(n.Handler):
                 rows[2]['when'] = '2100-01-01T00:00:00Z'  # thread B answered again: its card moves up
                 rows.sort(key=lambda r: r['when'], reverse=True)
             Fixture.visits += 1
-            page = n.render(rows)
+            hours = n.thread_hours(self.headers.get("Cookie", ""))
+            if hours == 1:
+                rows = rows[:1]
+            page = n.render(rows, hours)
             # Virtual time can skip animation frames in headless Edge. Drive the
             # header visibility event explicitly and keep the real dwell timer.
             page = page.replace('<head>', '''<head><script>
@@ -71,13 +76,15 @@ class Fixture(n.Handler):
 
 
 def run():
-    task = next(t for t in json.loads(Path('.vscode/tasks.json').read_text())['tasks']
-                if t['label'] == 'Threadscast dev')
+    tasks = Path('.vscode/tasks.json')
+    task = next((t for t in json.loads(tasks.read_text())['tasks']
+                 if t['label'] == 'Threadscast dev'), None) if tasks.exists() else None
     edge = Path(os.environ['ProgramFiles(x86)']) / 'Microsoft/Edge/Application/msedge.exe'
     # Capture the server created by the task so the test can stop it in finally.
     server = n.ThreadingHTTPServer(('127.0.0.1', 8875), Fixture)
     with patch.object(n, 'ThreadingHTTPServer', return_value=server):
-        thread = threading.Thread(target=exec, args=(task['args'][1], {}), daemon=True)
+        thread = (threading.Thread(target=exec, args=(task['args'][1], {}), daemon=True)
+                  if task else threading.Thread(target=server.serve_forever, daemon=True))
         thread.start()
         try:
             with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as profile:
