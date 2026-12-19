@@ -1,0 +1,20 @@
+name: Suggest a feature
+description: Share an idea for Threadscast in your preferred language.
+title: "[Feature] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This request will be public. Leave out private conversations, file paths and credentials.
+        Você pode escrever em português. A sugestão será pública. Omita dados privados.
+        Puedes escribir en español. La sugerencia será pública. Omite datos privados.
+  - type: textarea
+    id: goal
+    attributes:
+      label: What would you like to do? / O que gostaria de fazer? / ¿Qué te gustaría hacer?
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Example / Exemplo / Ejemplo

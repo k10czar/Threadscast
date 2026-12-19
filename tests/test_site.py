@@ -2,6 +2,7 @@
 from html.parser import HTMLParser
 from pathlib import Path
 import unittest
+import wave
 from urllib.parse import urljoin, urlsplit
 from xml.etree import ElementTree
 
@@ -37,6 +38,16 @@ class Page(HTMLParser):
 
 
 class SiteTests(unittest.TestCase):
+    def test_local_audio_demos(self):
+        for prefix in LANGS.values():
+            with self.subTest(prefix=prefix):
+                folder = ROOT / prefix
+                page = Page(folder / "index.html")
+                self.assertIn("sample.wav", page.links)
+                with wave.open(str(folder / "sample.wav")) as clip:
+                    self.assertGreater(clip.getnframes(), clip.getframerate())
+                    self.assertTrue(any(clip.readframes(clip.getnframes())))
+
     def test_language_links_keep_the_same_guide(self):
         pages = {file.relative_to(ROOT).as_posix().removesuffix("index.html").rstrip("/"): Page(file)
                  for file in ROOT.rglob("index.html")}
