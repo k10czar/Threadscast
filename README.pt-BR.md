@@ -23,22 +23,32 @@ Na atualização, permita que o instalador feche o app. Se uma versão antiga co
 | --- | --- |
 | 🟠 Laranja piscando | O agente está trabalhando. |
 | 🔴 Vermelho piscando | O agente fez uma pergunta ou ficou três minutos sem atividade. Um comando demorado também pode causar esse aviso. |
-| 🟢 Verde fixo | A última resposta terminou e você ainda não começou a ouvi-la. |
+| 🟢 Verde fixo | A última resposta terminou e aguarda sua atenção. |
 | ✓ no cartão | Você ouviu todos os trechos. O cartão fica com metade da saturação. |
 
-A bolinha verde desaparece quando começa a tocar qualquer trecho da última resposta. Abrir a conversa ou ouvir só o seu pedido mantém a pendência.
+Em **Settings → Threads → Clear the green light**, escolha quando apagar o verde no cartão e na barra lateral.
+
+- **When any part starts playing** (padrão) apaga o verde assim que começa a tocar qualquer trecho da resposta mais recente.
+- **On hover over the thread or reply** também permite dispensar o aviso passando o mouse sobre a conversa ou sobre a última resposta, sem alterar o progresso.
+- **After the entire reply plays** mantém o aviso até você terminar de ouvir todos os trechos daquela resposta, em qualquer ordem.
 
 O painel de uso mostra o saldo e os horários de renovação quando disponíveis. Ao minimizar o app, você pode acompanhar os limites pelo widget do Windows.
 
 ## Como encontrar uma conversa antiga
 
-Pressione **R** para atualizar. Em **Settings → Threads**, escolha um intervalo de 1 hora a 7 dias. O padrão é de 24 horas desde a última interação, com até dez respostas por conversa. Documentos ficam visíveis independentemente da idade.
+Com **Auto** ligado, o app verifica mudanças a cada 15 segundos enquanto a página está visível ou uma resposta está tocando. Linhas acrescentadas ao fim dessa resposta entram na fila sem interromper o áudio. O Auto confere novamente ao chegar ao fim. Se trechos anteriores forem reescritos, a leitura mantém a ordem original e a próxima atualização após a reprodução traz a revisão. Desligue **Auto** para receber apenas o aviso de novidades. Você pode atualizar na hora com **R** ou 🔄.
+
+Em **Settings → Threads**, escolha um intervalo de 1 hora a 7 dias. O padrão é de 24 horas desde a última interação, com até dez respostas por conversa. Documentos ficam visíveis independentemente da idade.
 
 O app lê os históricos locais de `~/.claude/projects` e `~/.codex/sessions`. Conversas que só existem na nuvem não aparecem.
 
 ## Vozes e privacidade
 
 Piper e Kokoro geram o áudio no computador e funcionam sem internet depois de baixar o modelo. A voz online do Microsoft Edge envia o texto escolhido à Microsoft. Consulte a [política de privacidade](PRIVACY.md) para saber o que o app salva localmente.
+
+## Como sugerir uma funcionalidade
+
+Em **Settings**, clique em **Suggest Feature** ao lado de **Privacy** para abrir um rascunho no GitHub. Você também pode [comentar em um pedido existente](https://github.com/k10czar/Threadscast/issues). As sugestões são públicas. Evite incluir conversas ou dados privados.
 
 ## Atalhos
 
@@ -54,7 +64,9 @@ Ajuste a velocidade entre 0,5× e 3×. Em **Settings → Speed presets**, config
 
 ## Executar pelo navegador
 
-Com Python 3.10 ou superior, execute estes comandos no terminal.
+A [edição experimental para Linux e macOS](README.md#experimental-browser-bundles-for-linux-and-macos) abre o leitor no navegador padrão. A bandeja, o widget flutuante e o instalador são exclusivos da edição Windows.
+
+Para executar pelo código-fonte com Python 3.10 ou superior, use estes comandos no terminal.
 
 ```sh
 git clone https://github.com/k10czar/Threadscast.git

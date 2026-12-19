@@ -3,6 +3,7 @@
 Use the dev task's command when available, with a synthetic source, a throwaway Edge profile
 and no calls to real voice engines, account limits or update services.
 """
+from http.cookies import SimpleCookie
 import json
 import os
 from pathlib import Path
@@ -22,27 +23,34 @@ def reply(sid, index, year):
 
 
 class Fixture(n.Handler):
-    visits = 0
 
     def do_GET(self):
         if self.path in n.STATIC_FILES:
             return super().do_GET()
-        if self.path == '/':
+        if self.path in ('/', '/stamp'):
             rows = [reply('A', 1, 2024), reply('B', 0, 2023), reply('A', 0, 2022)]
             rows[1]['md'] = '---\nOlá 42!\n———\n...'
-            if Fixture.visits:
+            cookies = SimpleCookie(self.headers.get('Cookie', ''))
+            stage = int(cookies['stage'].value) if 'stage' in cookies else 0
+            if stage:
                 rows = [reply('A', 2, 2099), *rows, reply('C', 0, 2021)]
                 rows[0]['md'] = '---\n…\n✨'
                 rows[1]['count'] = 3  # Force replacement of the partially played card.
                 rows[-1]['md'] = '\n'.join(f'Part {k}' for k in range(8))  # longer than a few blocks
-            if Fixture.visits >= 2:
+            if stage >= 2:
                 rows[1]['md'] += '\nNew paragraph'
                 rows[2]['when'] = '2100-01-01T00:00:00Z'  # thread B answered again: its card moves up
+                if 'append' in cookies:
+                    step = int(cookies['append'].value)
+                    rows[-1]['md'] += '\n---\n' + '\n'.join(['Added once', 'Added twice', 'Added late'][:step])
+                if 'rewrite' in cookies:
+                    rows[-1]['md'] = 'Rewritten earlier line\nNew ending'
                 rows.sort(key=lambda r: r['when'], reverse=True)
-            Fixture.visits += 1
             hours = n.thread_hours(self.headers.get("Cookie", ""))
             if hours == 1:
                 rows = rows[:1]
+            if self.path == '/stamp':
+                return self._send(200, 'application/json', json.dumps({'stamps': n.reply_stamps(rows)}).encode())
             page = n.render(rows, hours)
             # Virtual time can skip animation frames in headless Edge. Drive the
             # header visibility event explicitly and keep the real dwell timer.

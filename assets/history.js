@@ -51,6 +51,35 @@ const replyHistory = (() => {
     return read(key(article)) === playbackStamp(article);
   }
 
+  const clearGreen = document.getElementById('clear-green');
+  const preference = prefix + 'clear-green';
+  const hoverKey = article => prefix + 'hover.' + article.id;
+  clearGreen.value = read(preference) || 'start';
+  clearGreen.onchange = () => {
+    save(preference, clearGreen.value);
+    showActivity();
+  };
+
+  function greenCleared(article) {
+    if (clearGreen.value === 'complete' && !article.classList.contains('silent')) {
+      return article.classList.contains('heard');
+    }
+    return hasStarted(article) ||
+      (clearGreen.value === 'hover' && read(hoverKey(article)) === article.dataset.when);
+  }
+
+  // Acknowledge only a visible green light. Hover never changes listening progress.
+  document.addEventListener('mouseover', event => {
+    if (clearGreen.value !== 'hover') return;
+    const entry = event.target.closest('.ci, article');
+    if (!entry || entry.contains(event.relatedTarget) ||
+        !entry.querySelector(':scope > .live[data-state="finished"]:not([hidden])')) return;
+    const card = groups.get(entry.dataset.sid)?.cards[0];
+    if (!card || (entry !== card && !entry.classList.contains('ci'))) return;
+    save(hoverKey(card), card.dataset.when);
+    showActivity();
+  });
+
   function markStarted(article) {
     if (!article.isConnected || hasStarted(article)) return;
     markSeen(article);
@@ -111,6 +140,7 @@ const replyHistory = (() => {
     markStarted(article);
     progress(article, block);
     summarize(groups.get(article.dataset.sid));
+    if (clearGreen.value === 'complete' && article.classList.contains('heard')) showActivity();
   }
 
   function schedule(article) {
@@ -186,5 +216,5 @@ const replyHistory = (() => {
       summarize(group);
     }
   }
-  return { sync, decorate, markStarted, hasStarted, finish };
+  return { sync, decorate, markStarted, greenCleared, finish };
 })();

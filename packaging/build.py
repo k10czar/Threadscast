@@ -1,4 +1,4 @@
-"""Build the Windows app and its per-user installer."""
+"""Build the Windows installer or a standalone browser edition on the host OS."""
 
 import argparse
 import os
@@ -37,22 +37,31 @@ def webview_bootstrapper():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--inno", type=Path, required=True, help="Path to the Inno Setup ISCC.exe compiler")
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--inno", type=Path, help="Path to the Inno Setup ISCC.exe compiler")
+    mode.add_argument("--browser", action="store_true", help="Package the local web server without the Windows shell")
     version = re.search(r'^VERSION = "([^"]+)"', (ROOT / "narrate.py").read_text(encoding="utf-8"), re.M).group(1)
     parser.add_argument("--version", default=version, help="Defaults to VERSION in narrate.py")
     args = parser.parse_args()
-    compiler = args.inno.resolve(strict=True)
+    desktop_options = [
+        "--windowed", "--icon", "packaging/app.ico", "--add-data", "packaging/app.ico:packaging",
+        "--collect-all", "webview", "--collect-all", "pythonnet", "--collect-all", "clr_loader",
+    ]
+    browser_options = ["--distpath", "dist/browser", "--workpath", "build/browser", "--specpath", "build/browser"]
     subprocess.run([
-        sys.executable, "-m", "PyInstaller", "--noconfirm", "--windowed", "--onedir",
-        "--name", "Threadscast", "--icon", "packaging/app.ico",
-        "--add-data", "packaging/app.ico:packaging", "--add-data", "assets:assets",
-        "--add-data", "source-icons.svg:.", "--add-data", "PRIVACY.md:.", "--collect-all", "webview",
-        "--collect-all", "pythonnet", "--collect-all", "clr_loader",
-        # The local voices: their models, espeak-ng phoneme data and ONNX Runtime DLLs.
-        *[arg for package in LOCAL_VOICE_PACKAGES for arg in ("--collect-all", package)], "desktop.py",
+        sys.executable, "-m", "PyInstaller", "--noconfirm", "--onedir", "--name", "Threadscast",
+        *(browser_options if args.browser else desktop_options),
+        "--add-data", f"{ROOT / 'assets'}:assets", "--add-data", f"{ROOT / 'source-icons.svg'}:.",
+        "--add-data", f"{ROOT / 'PRIVACY.md'}:.",
+        *[arg for package in LOCAL_VOICE_PACKAGES for arg in ("--collect-all", package)],
+        "narrate.py" if args.browser else "desktop.py",
     ], cwd=ROOT, check=True)
     # The licenses of the packages the app carries, some of them GPL, go in the app folder.
-    write_notices(ROOT / "dist" / "Threadscast", ROOT / "LICENSE")
+    output = ROOT / "dist" / "browser" if args.browser else ROOT / "dist"
+    write_notices(output / "Threadscast", ROOT / "LICENSE")
+    if args.browser:
+        return
+    compiler = args.inno.resolve(strict=True)
     bootstrapper = webview_bootstrapper()
     subprocess.run([str(compiler), f"/DAppVersion={args.version}",
                     f"/DWebViewBootstrapper={bootstrapper}", "packaging/setup.iss"],

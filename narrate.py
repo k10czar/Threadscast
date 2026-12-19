@@ -35,7 +35,7 @@ import local_voices
 from audio_cache import AudioCache
 from usage_limits import REFRESH_SECONDS, usage_snapshot
 
-VERSION = "1.8.1"  # the app's version; packaging/build.py reads it from here
+VERSION = "1.9.0-rc.1"  # the app's version; packaging/build.py reads it from here
 REPO = "k10czar/Threadscast"
 HOME = os.path.expanduser("~")
 PORT = 8765
@@ -110,7 +110,8 @@ _release_lock = threading.Lock()
 
 
 def version_tuple(version):
-    return tuple(int(part) for part in version.lstrip("v").split("."))
+    number, _, rc = version.lstrip("v").partition("-rc.")
+    return tuple(map(int, number.split("."))), not rc, int(rc or 0)
 
 
 def update_info(force=False):
@@ -1092,7 +1093,19 @@ def thread_hours(cookie):
     return hours if hours in THREAD_HOURS else DEFAULT_HOURS
 
 
+def reply_revision(reply):
+    return hashlib.sha1(json.dumps(reply, sort_keys=True).encode()).hexdigest()[:16]
+
+
+def reply_stamps(replies):
+    return [[r["app"], f"{r['sid']}-{r['n']}", reply_revision(r)] for r in replies]
+
+
 def render(replies, hours=DEFAULT_HOURS):
+    feature_query = urllib.parse.urlencode({
+        "title": "[Feature] ",
+        "body": "## What would you like Threadscast to do?\n\n\n## How would this help you?\n\n",
+    })
     windows = "".join(f'<option value="{h}"{" selected" if h == hours else ""}>{label}</option>'
                       for h, label in THREAD_HOURS.items())
     hues = hue_slots(replies)
@@ -1106,7 +1119,7 @@ def render(replies, hours=DEFAULT_HOURS):
                            "Previous reply of this thread")
         newer = nav_button("new", "▲ next", f"{r['sid']}-{r['n'] + 1}" if r["next"] else "",
                            "Latest reply listed", "Next reply of this thread")
-        revision = hashlib.sha1(json.dumps(r, sort_keys=True).encode()).hexdigest()[:16]
+        revision = reply_revision(r)
         rendered = []
         md, cursor = r["md"], 0
         for offset, text in sorted(r.get("prompts", []), key=lambda item: item[0]):
@@ -1163,7 +1176,9 @@ def render(replies, hours=DEFAULT_HOURS):
 <span class="grp"><label for="engine">Model</label><select id="engine" aria-label="Voice model"><button><selectedcontent></selectedcontent></button>{engine_options()}</select>
 <label for="voice">Voice</label><select id="voice" aria-label="Voice">{voices}</select>
 <span id="voice-state" class="voice-state" role="img" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><circle class="track" cx="10" cy="10" r="8"/><circle class="arc" cx="10" cy="10" r="8"/><path class="tick" d="M6.2 10.4l2.5 2.4 5-5.2"/></svg></span></span>
-<span class="grp"><button id="refresh" title="Bring in new replies without reloading (R)">🔄<span class="btn-text"> Refresh</span></button><span id="status"></span></span>
+<span class="grp"><button id="refresh" title="Bring in new replies without reloading (R)">🔄<span class="btn-text"> Refresh</span></button>
+<button type="button" id="auto-refresh" aria-label="Auto-refresh replies" aria-pressed="false">Auto</button>
+<span id="status"></span></span>
 <span class="grp" id="settings-grp"><button id="update-btn" hidden aria-expanded="false" aria-controls="update-note">⚠️</button><button id="settings-btn" aria-expanded="false" aria-controls="settings" title="Settings">⚙<span class="btn-text"> Settings</span></button></span>
 </div>
 <div class="line setup" id="setup" hidden><span id="setupText"></span>
@@ -1195,6 +1210,11 @@ def render(replies, hours=DEFAULT_HOURS):
 <h3>Threads</h3>
 <label>Active in the last <select id="thread-hours">{windows}</select></label>
 <p class="note">Based on the latest interaction. Documents stay visible.</p>
+<label>Clear the green light <select id="clear-green">
+<option value="start">When any part starts playing</option>
+<option value="hover">On hover over the thread or reply</option>
+<option value="complete">After the entire reply plays</option>
+</select></label>
 <div id="desktop-settings" hidden>
 <h3>🖥️ App</h3>
 <label><input type="checkbox" data-setting="widget_on_minimize"> Show the usage widget when the app is minimized</label>
@@ -1219,7 +1239,8 @@ def render(replies, hours=DEFAULT_HOURS):
 <p class="note">Click a key, then press the new one. Backspace clears it; Esc cancels.</p>
 <div class="shortcuts"></div>
 <div class="about"><span><b>Threadscast</b> {VERSION} · by K10czar · <a href="https://github.com/{REPO}" target="_blank" rel="noopener noreferrer">GitHub</a></span>
-<button type="button" id="privacy-btn">🔒 Privacy</button></div>
+<span class="about-actions"><button type="button" id="privacy-btn">🔒 Privacy</button>
+<a id="suggest-feature" href="https://github.com/{REPO}/issues/new?{html.escape(feature_query)}" target="_blank" rel="noopener noreferrer" title="Open a public feature request on GitHub">💡 Suggest Feature ↗</a></span></div>
 </div>
 <script src="/history.js" data-hues='{json.dumps(HUE_ORDER)}'></script>
 <script>{SPEAKER_JS}{USAGE_JS}{SETTINGS_JS}</script>
@@ -1239,7 +1260,7 @@ const list = document.getElementById('list'), refreshBtn = document.getElementBy
 const side = document.getElementById('side');
 const conversations = document.getElementById('conversations'), empty = document.getElementById('empty');
 const nowBar = document.getElementById('now'), ppBtn = document.getElementById('pp');
-let nowArticle = null;
+let nowArticle = null, extendReading = null;
 // Generate the rest of the reply, one block at a time, always ahead of the one playing
 // (playing() is the index of the next block to play), until the reply ends or the reading
 // stops. Started once the first block plays, so the first click is not slowed.
@@ -1535,7 +1556,7 @@ function releaseAudio() {
   player.load();
   URL.revokeObjectURL(url);
 }
-function stop() { run++; releaseAudio(); clearMarks(); status.textContent = ''; nowBar.hidden = true; nowArticle = null; }
+function stop() { run++; extendReading = null; releaseAudio(); clearMarks(); status.textContent = ''; nowBar.hidden = true; nowArticle = null; }
 
 function readFrom(article, startEl, prompt = false) {
   stop();
@@ -1569,11 +1590,31 @@ function readFrom(article, startEl, prompt = false) {
   const button = prompt ? startEl.closest('.prompt').querySelector('.prompt-play') : article.querySelector('.say');
   button.classList.add('on'); button.textContent = '⏸';
   let failures = 0, queued = false;
+  function prefetch() {
+    if (prompt || queued || i >= blocks.length) return;
+    queued = true;
+    queueAhead(mine, article, blocks, () => i).catch(() => {}).finally(() => { queued = false; });
+  }
+  // Keep the current audio and index. Only follow a matching spoken prefix:
+  // edits to earlier lines cannot safely be mapped to the clip already playing.
+  if (!prompt) extendReading = fresh => {
+    const updated = speechBlocks(fresh);
+    if (updated.length < blocks.length || blocks.some((b, k) => spoken(b) !== spoken(updated[k]))) return false;
+    fresh.querySelector('.say').classList.add('on');
+    fresh.querySelector('.say').textContent = article.querySelector('.say').textContent;
+    const grew = updated.length > blocks.length;
+    updated.forEach((block, index) => { blocks[index] = block; });
+    blocks[i - 1].classList.add('reading');
+    article = fresh;
+    showNow(article, i, blocks.length);
+    if (grew && player.hasAttribute('src')) prefetch();
+    return true;
+  };
   const next = async () => {
     if (mine !== run) return;
     releaseAudio();
     document.querySelectorAll('.reading').forEach(e => e.classList.remove('reading'));
-    if (i >= blocks.length) { clearMarks(); status.textContent = ''; nowBar.hidden = true; nowArticle = null; return; }
+    if (i >= blocks.length) { stop(); return; }
     const el = blocks[i++];
     const target = prompt ? startEl : el;
     target.classList.add('reading'); target.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -1603,9 +1644,18 @@ function readFrom(article, startEl, prompt = false) {
     failures = 0;
     player.src = URL.createObjectURL(audio); player.defaultPlaybackRate = rate; player.playbackRate = rate;
     if (!prompt) player.onplaying = () => { if (mine === run) replyHistory.markStarted(article); };
-    player.onended = () => {
+    player.onended = async () => {
       if (mine !== run) return;
-      if (!prompt) replyHistory.finish(article, el);
+      if (!prompt) {
+        replyHistory.finish(article, blocks[i - 1]);
+        // A short reply may finish between polls. Also let an in-flight manual
+        // refresh attach its new lines before deciding that playback is over.
+        if (i === blocks.length) {
+          const pending = refreshing || checking || (automatic && check());
+          if (pending) await pending;
+          if (mine !== run) return;
+        }
+      }
       return next();
     };
     player.play().catch(() => {
@@ -1613,10 +1663,7 @@ function readFrom(article, startEl, prompt = false) {
       stop();
       status.textContent = 'could not play audio';
     });
-    if (!prompt && !queued) {  // a queue cut short (a failed clip) starts again with the next block
-      queued = true;
-      queueAhead(mine, article, blocks, () => i).catch(() => {}).finally(() => { queued = false; });
-    }
+    prefetch();
   };
   next();
 }
@@ -1786,7 +1833,7 @@ function buildSide() {
 const ACTIVITY_LABELS = {
   working: 'Running',
   waiting: 'May need your input or be running a long command',
-  finished: 'Finished · not played yet'
+  finished: 'Finished · pending'
 };
 let latestActivity = {};
 function showActivity() {
@@ -1803,7 +1850,7 @@ function showActivity() {
   function pending(sid) {
     const state = latestActivity[sid];
     const card = newest.get(sid);
-    if (state === 'finished' && (!card || replyHistory.hasStarted(card))) return null;
+    if (state === 'finished' && (!card || replyHistory.greenCleared(card))) return null;
     return state;
   }
   conversations.querySelectorAll('.ci').forEach(item => {
@@ -1880,16 +1927,45 @@ document.getElementById('add-doc').onclick = async () => {
 buildSide();
 
 // Refresh without reloading: fetch the page, add the new cards, update the ones that grew
-// (unless one is being read) and the nav bars, keeping the audio and the scroll position.
-// Every 15 s a cheap check lights the button with how many replies are new.
-let stamps = null;
-async function refresh() {
+// and the nav bars, keeping the active clip and the scroll position.
+const autoBtn = document.getElementById('auto-refresh');
+let automatic = localStorage.getItem('auto-refresh') !== '0';
+function paintAuto() {
+  autoBtn.textContent = automatic ? 'Auto' : 'Manual';
+  autoBtn.classList.toggle('on', automatic);
+  autoBtn.setAttribute('aria-pressed', String(automatic));
+  autoBtn.title = automatic ? 'Check every 15 seconds · switch to manual' : 'Refresh manually · switch to automatic';
+}
+paintAuto();
+autoBtn.onclick = () => {
+  automatic = !automatic;
+  paintAuto();
+  localStorage.setItem('auto-refresh', automatic ? '1' : '0');
+  if (automatic) return check();
+};
+let refreshId = 0, checking = null, refreshing = null;
+function refresh(background = false) {
+  const task = refreshList(background).finally(() => {
+    if (refreshing === task) refreshing = null;
+  });
+  refreshing = task;
+  return task;
+}
+async function refreshList(background) {
+  const id = ++refreshId;
   refreshBtn.disabled = true; refreshBtn.innerHTML = '🔄<span class="btn-text"> ...</span>';
   try {
-    const doc = new DOMParser().parseFromString(await (await fetch('/', { cache: 'no-store' })).text(), 'text/html');
+    const response = await fetch('/', { cache: 'no-store' });
+    if (!response.ok) throw Error('Refresh failed');
+    const page = await response.text();
+    if (id !== refreshId || (background && !automatic)) return;
+    const doc = new DOMParser().parseFromString(page, 'text/html');
+    if (!doc.getElementById('list')) throw Error('Missing replies');
     const fresh = [...doc.querySelectorAll('#list > article')];
-    const anchor = list.querySelector('article:not(.hid)'), before = anchor ? anchor.getBoundingClientRect().top : 0;
     const reading = document.querySelector('.reading')?.closest('article');
+    const anchor = (scrollY || reading) ? topCard() : null;
+    const before = anchor?.getBoundingClientRect().top;
+    const sideTop = conversations.scrollTop, sideLeft = conversations.scrollLeft;
     fresh.forEach((card, i) => {
       const old = document.getElementById(card.id);
       if (!old) {
@@ -1897,9 +1973,11 @@ async function refresh() {
         prev ? prev.after(card) : list.prepend(card);
         bind(card);
       } else {
-        if (old !== reading && old.dataset.revision !== card.dataset.revision) {
+        if (old.dataset.revision === card.dataset.revision) return;
+        if (old !== reading || extendReading?.(card)) {
           old.replaceWith(card); bind(card);
-        } else if (old === reading) {
+        } else {
+          old.dataset.deferredRevision = card.dataset.revision;
           const nav = card.querySelector('.nav-pair');
           old.querySelector('.nav-pair').replaceWith(nav);
           bindNav(nav);
@@ -1916,26 +1994,50 @@ async function refresh() {
       at = card;
     });
     buildSide();
-    if (anchor && document.contains(anchor)) window.scrollBy(0, anchor.getBoundingClientRect().top - before);
-    stamps = (await (await fetch('/stamp', { cache: 'no-store' })).json()).stamps;
-    if (!reading) status.textContent = '';
-  } catch (e) { status.textContent = 'could not refresh (server stopped?)'; }
-  refreshBtn.disabled = false; refreshBtn.innerHTML = '🔄<span class="btn-text"> Refresh</span>'; refreshBtn.classList.remove('new');
+    conversations.scrollTop = sideTop;
+    conversations.scrollLeft = sideLeft;
+    const current = anchor && document.getElementById(anchor.id);
+    if (current) window.scrollBy(0, current.getBoundingClientRect().top - before);
+    if (!reading && !background) status.textContent = '';
+    refreshBtn.classList.remove('new');
+  } catch (e) {
+    if (id === refreshId && !background) status.textContent = 'could not refresh (server stopped?)';
+  } finally {
+    if (id === refreshId) {
+      refreshBtn.disabled = false;
+      refreshBtn.innerHTML = '🔄<span class="btn-text"> Refresh</span>';
+    }
+  }
 }
-refreshBtn.onclick = refresh;
-async function check() {
+refreshBtn.onclick = () => refresh();
+function check() {
+  if (checking || refreshing || (document.hidden && !extendReading)) return checking || refreshing;
+  checking = checkOnce().finally(() => { checking = null; });
+  return checking;
+}
+async function checkOnce() {
+  const id = refreshId;
   try {
     const latest = (await (await fetch('/stamp', { cache: 'no-store' })).json()).stamps;
-    if (refreshBtn.disabled) return;
-    if (stamps === null) stamps = latest;
-    const changed = Object.keys(latest).filter(app => !hiddenSources.has(app) && latest[app] !== stamps[app]);
-    const ids = new Set([...list.querySelectorAll('article')].map(a => a.id));
-    const n = changed.flatMap(app => latest[app].split(',').slice(0, -1)).filter(id => !ids.has(id)).length;
-    refreshBtn.classList.toggle('new', changed.length > 0);
+    if (id !== refreshId || (document.hidden && !extendReading)) return;
+    const shown = [...list.querySelectorAll(':scope > article')].filter(card =>
+      !hiddenSources.has(card.dataset.app));
+    const incoming = latest.filter(([app]) => !hiddenSources.has(app));
+    const changed = incoming.length !== shown.length || incoming.some(([, key, revision], i) => {
+      const card = shown[i];
+      const deferred = card === nowArticle && card.dataset.deferredRevision === revision;
+      return card.id !== key || (!deferred && card.dataset.revision !== revision);
+    });
+    if (changed && automatic) return await refresh(true);
+    const n = incoming.filter(([, key]) => !document.getElementById(key)).length;
+    refreshBtn.classList.toggle('new', changed);
     refreshBtn.innerHTML = n ? `🔄 ${n}<span class="btn-text"> new</span>` : '🔄<span class="btn-text"> Refresh</span>';
-  } catch (e) {}
+  } catch (e) {
+    // Retry on the next interval if the local server is temporarily unavailable.
+  }
 }
-check(); setInterval(check, 15000);
+setInterval(check, 15000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
 
 // Keyboard: the shortcuts and preset keys set in Settings (defaults in SHORTCUTS).
 const visibleCards = () => [...list.querySelectorAll(':scope > article:not(.hid)')];
@@ -2177,14 +2279,7 @@ class Handler(BaseHTTPRequestHandler):
             with open(path, "rb") as f:
                 return self._send(200, content_type, f.read())
         if self.path == "/stamp":
-            replies = recent_replies(hours)
-            stamps = {}
-            for app in SOURCE_LABELS:
-                cards = [r for r in replies if r["app"] == app]
-                ids = ",".join(f"{r['sid']}-{r['n']}" for r in cards)
-                content = [(r["md"], r["prompts"]) for r in cards]
-                digest = hashlib.sha1(json.dumps(content, ensure_ascii=False).encode()).hexdigest()[:8]
-                stamps[app] = ids + "," + digest
+            stamps = reply_stamps(recent_replies(hours))
             return self._send(200, "application/json", json.dumps({"stamps": stamps}).encode())
         self._send(200, "text/html; charset=utf-8", render(recent_replies(hours), hours).encode("utf-8"))
 
@@ -2267,7 +2362,10 @@ def main():
             pass
         return
     if not server_up():
-        cmd = [sys.executable, os.path.abspath(__file__), "--serve"]
+        cmd = [sys.executable]
+        if not getattr(sys, "frozen", False):
+            cmd.append(os.path.abspath(__file__))
+        cmd.append("--serve")
         if os.name == "nt":
             pythonw = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")
             if os.path.exists(pythonw):

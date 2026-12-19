@@ -4,6 +4,10 @@
   const card = id => document.getElementById(id);
   const color = sid => row(sid).style.getPropertyValue('--hue');
   const a = color('A'), b = color('B');
+  const suggestion = document.querySelector('#privacy-btn + #suggest-feature');
+  const url = new URL(suggestion.href);
+  check(url.origin === 'https://github.com' && url.pathname === '/k10czar/Threadscast/issues/new'
+        && url.searchParams.has('body') && suggestion.target === '_blank', 'feature request link');
   check(a && b && a !== b && !document.querySelector('.unseen'), 'initial history');
   await checkActivity();
   const dot = sid => row(sid).querySelector('.live');
@@ -26,6 +30,22 @@
     row(id[0]).click();
     check(navCard.id === id && row(id[0]).matches('.selected'), 'navigation ' + id);
   }
+  const green = document.getElementById('clear-green');
+  const chooseGreen = value => {
+    green.value = value;
+    green.dispatchEvent(new Event('change'));
+  };
+  const hover = el => el.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+  hover(row('A'));
+  check(green.value === 'start' && !dot('A').hidden, 'default ignores hover');
+  chooseGreen('hover');
+  hover(card('A-0'));
+  check(!dot('A').hidden, 'old reply cannot dismiss latest');
+  hover(row('A').querySelector('.tt'));
+  buildSide();
+  check(dot('A').hidden && !card('A-1').querySelector('.live') && !card('A-1').matches('.heard'),
+        'sidebar hover persists without changing progress');
+  chooseGreen('start');
   const prompt = card('A-1').querySelector('.prompt');
   const details = prompt.querySelector('details');
   check(!details.open && speechBlocks(card('A-1')).length === 3, 'collapsed prompt');
@@ -72,7 +92,15 @@
   played.classList.add('reading');
   check(getComputedStyle(played).opacity === '1', 'active block contrast');
   played.classList.remove('reading');
-  await refresh();
+  const auto = document.getElementById('auto-refresh');
+  check(auto.matches('[aria-pressed="true"]') && auto.textContent === 'Auto', 'automatic by default');
+  document.cookie = 'stage=1';
+  auto.click();
+  await window.check();
+  check(auto.textContent === 'Manual' && localStorage.getItem('auto-refresh') === '0' && !card('A-2') && refreshBtn.matches('.new'),
+        'manual mode only announces new replies');
+  await auto.onclick();
+  check(localStorage.getItem('auto-refresh') === '1' && card('A-2'), 'enabling auto loads pending replies');
   check(a === color('A') && b === color('B') && ![a,b].includes(color('C')), 'stable colors');
   check(row('A').matches('.unseen:not(.heard)') && card('A-2').matches('.unseen'), 'new reply');
   check(getComputedStyle(row('A').querySelector('.tt'), '::before').content === 'none'
@@ -105,7 +133,23 @@
   check(!requests.length && card('A-2').matches('.heard'), 'symbols-only reply finishes silently');
   buildSide();
   check(row('A').matches('.heard:not(.unseen)'), 'persisted progress');
-  await refresh();
+  document.cookie = 'stage=2';
+  const inProgress = segments()[2];
+  inProgress.click();
+  await tick();
+  const audioUrl = player.src;
+  await window.check();
+  check(card('B-0') === list.firstElementChild && segments()[2].matches('.reading')
+        && player.src === audioUrl && segments().length === 4, 'append without restarting audio');
+  await player.onended();
+  check(segments()[3].matches('.reading') && nowBar.querySelector('.nb').textContent === 'part 4 of 4',
+        'continue past old end');
+  const beforeCheck = refreshId;
+  await window.check();
+  check(refreshId === beforeCheck, 'no repeated refresh for the playing card');
+  stop();
+  await window.check();
+  check(refreshId === beforeCheck, 'unchanged replies skip full refresh');
   check(badge().textContent === '3/4' && !row('A').matches('.heard'), 'new paragraph reopens reply');
   check([...list.querySelectorAll(':scope > article')].map(c => c.id).join() === 'B-0,A-2,A-1,A-0,C-0',
         'grown card moves to its time');
@@ -149,6 +193,13 @@
   card('B-0').replaceWith(restored);
   buildSide();
   check(restored.matches('.heard') && restored.lastChild.matches('.played'), 'restore old progress');
+  latestActivity = { C: 'finished', A: 'waiting' };
+  chooseGreen('hover');
+  check(!dot('C').hidden, 'unplayed reply awaits hover');
+  hover(row('A'));
+  hover(card('C-0').querySelector('p'));
+  check(!dot('A').hidden && dot('C').hidden, 'reply hover clears only green');
+  chooseGreen('complete');
   const ahead = [];
   audioFor = async (text, prefetch) => { if (prefetch) ahead.push(text); return new Blob(['fixture']); };
   const long = speechBlocks(card('C-0')).map(spoken);
@@ -156,6 +207,60 @@
   for (let k = 0; k < 4; k++) await tick();
   check(long.length === 8 && ahead.join() === long.slice(1).join(), 'whole reply buffered ahead');
   stop();
+  check(localStorage.getItem('threadscast.history.clear-green') === 'complete' && !dot('C').hidden,
+        'whole reply preference uses listening progress');
+  const parts = speechBlocks(card('C-0'));
+  parts.at(-1).click();
+  await tick();
+  await player.onended();
+  check(!dot('C').hidden && !card('C-0').matches('.heard'), 'skipping to end keeps green');
+  parts[0].click();
+  await tick();
+  for (let i = 0; i < parts.length - 2; i++) await player.onended();
+  check(!dot('C').hidden, 'last outstanding part still playing');
+  await player.onended();
+  check(dot('C').hidden && !card('C-0').querySelector('.live') && card('C-0').matches('.heard'),
+        'last outstanding part clears both lights');
+  stop();
+  chooseGreen('start');
+  const heard = [];
+  audioFor = async (text, prefetch) => {
+    if (!prefetch) heard.push(text);
+    return new Blob(['fixture']);
+  };
+  const currentLast = () => speechBlocks(card('C-0')).at(-1);
+  currentLast().click();
+  await tick();
+  const beforeAppend = player.src;
+  document.cookie = 'append=1';
+  await window.check();
+  check(player.src === beforeAppend && spoken(currentLast()) === 'Added once', 'auto detects only playing card changed');
+  await player.onended();
+  document.cookie = 'append=2';
+  const manual = refresh();
+  await player.onended();
+  await manual;
+  check(currentLast().matches('.reading') && spoken(currentLast()) === 'Added twice', 'manual refresh while last part ends');
+  document.cookie = 'append=3';
+  await player.onended();
+  check(currentLast().matches('.reading') && spoken(currentLast()) === 'Added late', 'final auto check before stopping');
+  await player.onended();
+  check(heard.join('|') === 'Part 7|Added once|Added twice|Added late' && nowBar.hidden &&
+        card('C-0').matches('.heard'), 'new parts played exactly once and counted');
+  currentLast().click();
+  await tick();
+  const lastUrl = player.src;
+  document.cookie = 'rewrite=1';
+  await window.check();
+  check(spoken(currentLast()) === 'Added late' && player.src === lastUrl, 'rewrite never remaps an active clip');
+  const waitingForRefresh = player.onended();
+  segments()[0].click();
+  await waitingForRefresh;
+  await tick();
+  check(nowArticle === card('A-1') && segments()[0].matches('.reading'), 'late final check cannot resume previous card');
+  stop();
+  await window.check();
+  check(spoken(currentLast()) === 'New ending', 'deferred rewrite appears after playback');
   const settingsButton = document.getElementById('settings-btn');
   const addSpeed = document.querySelector('.add-preset');
   const speeds = () => [...document.querySelectorAll('.preset input')];

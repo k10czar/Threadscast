@@ -115,6 +115,8 @@ header.c1 .btn-text, header.c2 #engine selectedcontent .engine-tag, header.c3 .l
    playback line, and give way to it when the line is short of room. */
 #settings-grp { margin-left:auto; }
 .hints { flex:none; margin-left:auto; white-space:nowrap; color:var(--muted); font-size:.91em; }
+#auto-refresh::before { content:""; display:inline-block; width:.5em; height:.5em; margin-right:.38em; border:1px solid currentColor; border-radius:50%; }
+#auto-refresh[aria-pressed="true"]::before { background:#75efad; border-color:#75efad; }
 #refresh.new { background:#285942; color:#effff6; animation:pulse 2s ease-in-out 3; }
 @keyframes pulse { 50% { box-shadow:0 0 0 4px #62a28050; } }
 @media (prefers-reduced-motion: reduce) { #refresh.new { animation:none; } }
@@ -308,6 +310,7 @@ article :is(h2,h3,h4,p,li,tr).reading { background:oklch(30% .09 var(--hue));
   display:grid; gap:.55em; padding:.8em 1em; border-radius:10px; font-size:.85em;
   background:var(--control); border:1px solid var(--edge); box-shadow:0 .6em 2em #0007; }
 .settings label { display:flex; gap:.6em; align-items:center; cursor:pointer; }
+.settings label:has(#clear-green) { flex-wrap:wrap; }
 .settings input[type=checkbox] { width:1.1em; height:1.1em; accent-color:var(--accent); }
 .settings input[type=range] { flex:1; accent-color:var(--accent); }
 .settings h3 { margin:.3em 0 0; font-size:1em; font-weight:600; color:var(--muted); }
@@ -330,7 +333,11 @@ article :is(h2,h3,h4,p,li,tr).reading { background:oklch(30% .09 var(--hue));
 /* The footer stays at the bottom of the panel; the settings scroll above it. */
 .settings .about { position:sticky; bottom:-.8em; margin:.4em -1em -.8em; padding:.6em 1em .8em; display:flex; align-items:center; gap:.8em;
   justify-content:space-between; border-top:1px solid var(--edge); background:var(--control); color:var(--muted); font-size:.92em; }
-.settings .about button { padding:.15em .55em; border:1px solid var(--edge); border-radius:6px; background:var(--control-hover); color:var(--fg); font:inherit; cursor:pointer; }
+.settings .about, .about-actions { flex-wrap:wrap; }
+.about-actions { display:flex; align-items:center; gap:.5em; }
+.settings .about #suggest-feature { text-decoration:none; white-space:nowrap; }
+.settings .about #suggest-feature:hover { text-decoration:underline; }
+.settings .about button, .settings .about #suggest-feature { padding:.15em .55em; border:1px solid var(--edge); border-radius:6px; background:var(--control-hover); color:var(--fg); font:inherit; cursor:pointer; }
 dialog.privacy { width:min(46em, calc(100vw - 2em)); max-height:min(80vh, 50em); padding:0; display:none; flex-direction:column;
   border:1px solid var(--edge); border-radius:12px; background:var(--control); color:var(--fg); box-shadow:0 1em 3em #000a; }
 dialog.privacy[open] { display:flex; }

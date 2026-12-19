@@ -14,7 +14,7 @@ Listen to your coding agents while you work. Pick a reply or click a paragraph t
 - 🔎 **Sources.** Use the Claude, Codex and Docs buttons at the top of the sidebar to show or hide their replies. All are on by default, and the browser remembers your choices.
 - 📄 **Docs.** The + beside the sources adds a Markdown file (`.md`, up to 1 MB) to read and listen to like a thread: the whole file is one card, titled by its `#` heading or its file name. The app opens a file dialog; in a browser, paste the file's path. Edits to the file light up 🔄 like new replies, and − on its row takes it out of the list without touching the file.
 - 📊 **Usage remaining.** Compare the short and weekly account limits for Claude and Codex, with a countdown to the short limit's reset and the weekly reset time in your local time zone. The mark on each bar shows how much time is left before the reset: a bar that reaches past it means your usage will last at the current average pace. The app reads limits through the signed-in CLIs every two minutes while the page is open.
-- 🚦 **Thread activity.** A single dot in the top-right corner of each thread and its newest reply pulses orange while running, pulses red for a question or after three quiet minutes, and turns green for a finished reply you haven't played yet. Green clears in both places when any line of the latest reply starts playing. Viewing the card or playing your prompt keeps it green. A long command can also trigger a red pulse. The top of the sidebar says how many are running, or that all are idle. The page checks every 5 seconds.
+- 🚦 **Thread activity.** A single dot in the top-right corner of each thread and its newest reply pulses orange while running, pulses red for a question or after three quiet minutes, and turns green for a completed reply. In **Settings → Threads → Clear the green light**, choose when to dismiss it on both the card and sidebar. The default is when any part of the latest answer starts playing. You can also clear it by hovering over the thread or latest reply, or require every part of that reply to finish playing. A long command can also trigger a red pulse. The top of the sidebar says how many are running, or that all are idle. The page checks every 5 seconds.
 - 🧭 **Navigation.** Select a thread to jump to its newest reply. Click it again to cycle through older replies. The selected thread has an outline, and each thread keeps its color across refreshes. The eye hides a thread.
 - ✓ **Played replies.** Each part fades when its audio finishes, in any voice or language. The counter beside the title shows completed parts. Lines containing only symbols, such as `---`, count as read without requesting audio. When every part is complete, a check mark replaces the counter and the card fades to half saturation. The sidebar shows a check mark once all listed replies with audio are complete.
 - 💬 **Your prompts.** Expand a one-line preview to see your request or a follow-up in context. Press its play button to hear just that prompt. Reading or buffering replies skips prompts.
@@ -24,7 +24,7 @@ Listen to your coding agents while you work. Pick a reply or click a paragraph t
 - ⏩ **Speed from 0.5× to 3×,** with a slider and preset buttons. The speed changes live, without restarting the sentence. ⚙ Settings picks the presets (up to 8) and can give each one a key.
 - ⚡ **No waiting between sentences.** While a block plays, the rest of the reply is generated one block at a time, always ahead of the one playing, and stops when the reading stops. When the session cache reaches 500 clips or 100 MB, it discards the least recently used clips down to half the limit reached. The last played clip is kept.
 - ⬇️ **Buffer audio.** Use Buffer on a reply or the arrow in a thread row to prepare its shown replies with the selected voice. The toolbar shows the clips being prepared, and the controls show which clips are still cached.
-- 🔄 **New replies without reloading.** Every 15 s the 🔄 button turns green with the number of new replies. A click (or R) brings them in without stopping the voice. F5 works too.
+- 🔄 **New replies without reloading.** **Auto** checks every 15 seconds while the page is visible or a reply is playing. New lines appended to the same reply join the playback queue. Auto checks again at the end of the queue. If the earlier text changes, the current reading keeps its original order until the next refresh after playback. Turn Auto off to keep the notification and refresh manually with **R** or 🔄. The app remembers your choice.
 - 🗣️ **Local or online voices.** The *Model* menu picks the engine, with a description of each in the open menu, and the *Voice* menu lists its voices. 💻 **Piper** (the default) and 💻 **Kokoro** run on your computer, on the CPU, and the text stays there. Piper is light and very fast: about 60 MB per voice to download and 200 MB of memory. Kokoro sounds more natural, mostly in English: about 120 MB once for all its voices and 350 MB of memory. 🌐 **Microsoft Edge** (online) has the most natural voices, but sends the text to Microsoft and can lag. Each model remembers its last voice. A voice whose model is missing stops the reading and shows the download bar. A ring beside a local voice shows whether its model is in memory: picking a voice loads it right away (a second or two, the ring turns), a full ring with a tick means it plays at once, and a model unused for 10 minutes is dropped to free its memory (the ring empties; the next play loads it again).
 - 🌐 **Voice languages.** ⚙ Settings picks which languages the *Voice* menu lists and which one is the default; the menus group voices by language, each flagged with its region. Each language shows the flag of its country of origin (Portugal for Portuguese, England for English, none for Arabic), while each voice shows its own region's flag, and the default one is in bold. A new install lists the system language and English, with the system language as default, and the system's region first (Brazil before Portugal on a Brazilian system). A model with no voice in the chosen languages is greyed out. Nothing is installed by choosing a language: a local voice downloads on its first use. The voices cover Arabic, Chinese, Dutch, English, French, German, Hindi, Italian, Japanese, Korean, Polish, Portuguese, Russian, Spanish, Turkish and Ukrainian, though not every model speaks every language.
 - 🔔 **Update check.** With *Check GitHub for a newer version* on in ⚙ Settings (the default), the app asks GitHub for the newest release's version number every 6 hours. When it is newer, ⚠️ shows beside Settings; its tooltip names both versions, and a click explains how to update and links to the release page. *Check now* beside the option asks GitHub right away. Nothing is downloaded or run by the app: it reads only a version number and builds the link to this repository's releases itself, so a tampered answer cannot point anywhere else.
@@ -48,7 +48,7 @@ Yes. Pick Piper or Kokoro and download a voice once. Both synthesize speech on y
 
 ### How do I monitor multiple coding agents?
 
-Keep both sources enabled. The sidebar shows recent conversations across projects. An orange pulse means work is in progress, a red pulse suggests the agent may need you, and green marks an unplayed answer.
+Keep both sources enabled. The sidebar shows recent conversations across projects. An orange pulse means work is in progress, a red pulse suggests the agent may need you, and green marks a finished answer awaiting your attention.
 
 ### How can I check Claude Code and Codex usage limits?
 
@@ -81,6 +81,10 @@ Threadscast has no account, no analytics and no server of its own: nothing reach
 
 The full notice is in [PRIVACY.md](PRIVACY.md) and behind **🔒 Privacy** in ⚙ Settings.
 
+## Suggest a feature
+
+Choose **Settings → Suggest Feature** to open a draft on GitHub, or [join an existing discussion in Issues](https://github.com/k10czar/Threadscast/issues). Requests are public. Leave private conversations and project details out of your post.
+
 ## 🚀 Install
 
 ### Windows desktop app
@@ -90,6 +94,22 @@ Run the installer and let Setup close **Threadscast** if it is running. If an ol
 To build the installer from this checkout, use 64-bit Python and [Inno Setup](https://jrsoftware.org/inno-setup/downloads). Install the build dependencies with `python -m pip install -r requirements-desktop.txt`, then run `python packaging/build.py --inno 'C:/path/to/ISCC.exe'` in PowerShell. The installer is written to `dist/Threadscast-Setup-<version>-x64.exe`.
 
 To publish a release, set `VERSION` in `narrate.py` and `AppVersion` in `packaging/setup.iss`, optionally write the highlights in `docs/release-notes/v<version>.md`, then push a matching tag: `git tag v1.6.0` and `git push origin v1.6.0`. The *Release* workflow builds the installer on a Windows runner and publishes it, with its SHA-256, on the Releases page. *Run workflow* in the Actions tab does the same for a tag you type.
+
+### Experimental browser bundles for Linux and macOS
+
+The browser edition serves the interface at `http://127.0.0.1:8765/` and opens your default browser. It uses the same local conversation files and playback controls. The tray icon, floating usage widget and installer belong to the Windows desktop edition.
+
+To build on the target system with Python 3.12 in a virtual environment, run these commands from the repository root.
+
+```sh
+python -m pip install -r requirements-bundle.txt
+python packaging/build.py --browser
+python tests/bundle_smoke.py dist/browser/Threadscast/Threadscast
+```
+
+The **Browser edition preview** workflow targets Linux x64, Apple Silicon and Intel Macs. It tests an extracted archive with synthetic history and keeps successful builds as temporary Actions artifacts. It does not publish a release. These experimental bundles have no distribution signing or macOS notarization.
+
+Keep the extracted directory together. Run `./Threadscast/Threadscast` to open the reader and `./Threadscast/Threadscast --stop` to stop its local server. On Linux and macOS the browser edition keeps downloaded voices and the document list under `~/Threadscast`.
 
 ### Run from source in a browser
 
