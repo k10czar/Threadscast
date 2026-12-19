@@ -21,9 +21,24 @@ main {
     radial-gradient(ellipse 94% 108% at 76% 86%, #22528e, #17396599 48%, #0b193300 100%),
     linear-gradient(155deg, #0c142a, #13284b 64%, #0a162e);
 }
-img { margin-top: 36px; filter: drop-shadow(0 12px 32px #050d2577); }
+img { margin-top: 130px; filter: drop-shadow(0 12px 32px #050d2577); }
 h1 { font: 700 96px/1.12 DM, sans-serif; letter-spacing: -.055em; margin: 5px 0 0; }
-p { font: 600 42px/1.25 DM, sans-serif; letter-spacing: -.025em; margin: 10px 0 0; color: #78e6d0; }
+p {
+  font: 600 42px/1.25 DM, sans-serif;
+  letter-spacing: -.025em;
+  margin: 10px 0 0;
+  color: #78e6d0;
+  position: relative;
+  isolation: isolate;
+}
+/* Soften the horizon only where it crosses the tagline. */
+p::before {
+  content: "";
+  position: absolute;
+  inset: -34px -140px -34px 60px;
+  z-index: -1;
+  background: radial-gradient(ellipse closest-side, #06142ed9, #06142e00);
+}
 </style>
 <main>
   <img src="app.ico" alt="" width="224" height="224">
