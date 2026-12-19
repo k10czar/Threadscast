@@ -4,7 +4,7 @@
 
 Ouça a resposta de um agente enquanto trabalha em outro projeto. O Threadscast reúne conversas locais, destaca o trecho narrado e mostra quais tarefas podem precisar da sua atenção.
 
-[Baixar para Windows x64](https://github.com/k10czar/Threadscast/releases/latest) · [Site e guias em inglês](https://k10czar.github.io/Threadscast/) · [English](README.md) · [Privacidade](PRIVACY.md)
+[Baixar para Windows x64](https://github.com/k10czar/Threadscast/releases/latest) · [Site e guias em português](https://k10czar.github.io/Threadscast/pt-br/) · [Versões de teste](https://k10czar.github.io/Threadscast/pt-br/#preview) · [English](README.md) · [Privacidade](PRIVACY.md)
 
 ![Threadscast com conversas de exemplo do Claude Code e do Codex, limites de uso e controles de voz](docs/threadscast.webp)
 
