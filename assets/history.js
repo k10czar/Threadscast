@@ -129,6 +129,7 @@ const replyHistory = (() => {
     article.classList.toggle('silent', !blocks.size);
     const badge = article.querySelector('.listen-progress');
     badge.hidden = !count;
+    article.querySelector('.resume-reply').hidden = !count || complete;
     badge.textContent = complete ? '✓' : count + '/' + blocks.size;
     badge.title = complete ? 'Fully played' : count + ' of ' + blocks.size + ' parts played';
     badge.setAttribute('aria-label', badge.title);

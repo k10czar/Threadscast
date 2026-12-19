@@ -35,7 +35,7 @@ import local_voices
 from audio_cache import AudioCache
 from usage_limits import REFRESH_SECONDS, usage_snapshot
 
-VERSION = "1.9.0-rc.1"  # the app's version; packaging/build.py reads it from here
+VERSION = "1.9.0-rc.2"  # the app's version; packaging/build.py reads it from here
 REPO = "k10czar/Threadscast"
 HOME = os.path.expanduser("~")
 PORT = 8765
@@ -1145,6 +1145,7 @@ def render(replies, hours=DEFAULT_HOURS):
             f"<div class='ch'><button class='say' title='Read from the top' aria-label='Read reply'>🔊</button>"
             f"<span class='title'>{html.escape(r['title'])}</span>"
             f"<span class='listen-progress' role='status' hidden></span>"
+            f"<button type='button' class='resume-reply' title='Play only the parts you haven’t finished' hidden>Continue</button>"
             f"<span class='proj source-badge'>{source_icon(r['app'])}{SOURCE_LABELS[r['app']]}</span>"
             f"<span class='proj'>{html.escape(r['project'])}</span>"
             f"<span class='pos'>{'document' if r['app'] == 'md' else 'reply %d of %d' % (r['n'] + 1, r['count'])}</span><span class='sp'></span>"
@@ -1197,7 +1198,19 @@ def render(replies, hours=DEFAULT_HOURS):
 </aside>
 <main id="list">
 {body}
-<div id="empty" role="status"{' hidden' if items else ''}>No replies to show.</div>
+<section id="empty" aria-labelledby="empty-title"{' hidden' if items else ''}>
+  <svg width="48" height="36" viewBox="0 0 48 36" aria-hidden="true">
+    <path d="M3 15v6 M13 8v20 M23 3v30 M33 10v16 M43 15v6"
+          fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
+  </svg>
+  <h1 id="empty-title">What would you like to hear?</h1>
+  <p id="empty-tip" role="status"></p>
+  <p id="empty-history">No recent replies found. Ask a question in <strong>Claude Code</strong> or
+    <strong>Codex</strong> on this computer, then select <button type="button" id="empty-refresh">Refresh</button>.
+    For older replies, extend the time range in <strong>Settings → Threads</strong>.</p>
+  <p>No chat history needed for Markdown. Open a <strong>.md</strong> file and click any paragraph to listen.</p>
+  <button type="button" id="empty-open">Open a Markdown file</button>
+</section>
 </main></div>
 <audio id="player"></audio>
 <dialog class="privacy" id="privacy" aria-label="Privacy"><div class="privacy-text">{privacy_html()}</div>
@@ -1265,10 +1278,11 @@ let nowArticle = null, extendReading = null;
 // (playing() is the index of the next block to play), until the reply ends or the reading
 // stops. Started once the first block plays, so the first click is not slowed.
 let prefetchRun = 0;
-async function queueAhead(mine, article, blocks, playing) {
+async function queueAhead(mine, article, blocks, playing, remainingOnly) {
   const ahead = ++prefetchRun, voice = voiceSel.value;
   for (let k = playing(); k < blocks.length; k = Math.max(k + 1, playing())) {
     if (mine !== run || ahead !== prefetchRun || voice !== voiceSel.value) return;
+    if (remainingOnly && blocks[k].classList.contains('played')) continue;
     const text = spoken(blocks[k]);
     if (cachedAudio.has(await audioKey(voice, text))) continue;
     await audioFor(text, true, blockLabel(article, k), voice);
@@ -1558,7 +1572,7 @@ function releaseAudio() {
 }
 function stop() { run++; extendReading = null; releaseAudio(); clearMarks(); status.textContent = ''; nowBar.hidden = true; nowArticle = null; }
 
-function readFrom(article, startEl, prompt = false) {
+function readFrom(article, startEl, prompt = false, remainingOnly = false) {
   stop();
   const mine = run;
   const promptEl = prompt ? startEl.querySelector('.prompt-text') : null;
@@ -1593,7 +1607,7 @@ function readFrom(article, startEl, prompt = false) {
   function prefetch() {
     if (prompt || queued || i >= blocks.length) return;
     queued = true;
-    queueAhead(mine, article, blocks, () => i).catch(() => {}).finally(() => { queued = false; });
+    queueAhead(mine, article, blocks, () => i, remainingOnly).catch(() => {}).finally(() => { queued = false; });
   }
   // Keep the current audio and index. Only follow a matching spoken prefix:
   // edits to earlier lines cannot safely be mapped to the clip already playing.
@@ -1614,6 +1628,9 @@ function readFrom(article, startEl, prompt = false) {
     if (mine !== run) return;
     releaseAudio();
     document.querySelectorAll('.reading').forEach(e => e.classList.remove('reading'));
+    if (remainingOnly) {
+      while (i < blocks.length && blocks[i].classList.contains('played')) i++;
+    }
     if (i >= blocks.length) { stop(); return; }
     const el = blocks[i++];
     const target = prompt ? startEl : el;
@@ -1650,7 +1667,7 @@ function readFrom(article, startEl, prompt = false) {
         replyHistory.finish(article, blocks[i - 1]);
         // A short reply may finish between polls. Also let an in-flight manual
         // refresh attach its new lines before deciding that playback is over.
-        if (i === blocks.length) {
+        if (i === blocks.length || (remainingOnly && article.classList.contains('heard'))) {
           const pending = refreshing || checking || (automatic && check());
           if (pending) await pending;
           if (mine !== run) return;
@@ -1699,7 +1716,10 @@ function bind(root) {
     e.stopPropagation();
     if (b.classList.contains('on')) stop(); else readFrom(b.closest('article'), null);
   });
-  root.querySelectorAll('h2, h3, h4, p, li, tr').forEach(el => {
+  root.querySelectorAll('.resume-reply').forEach(button => {
+    button.onclick = () => readFrom(button.closest('article'), null, false, true);
+  });
+  root.querySelectorAll('article :is(h2, h3, h4, p, li, tr)').forEach(el => {
     el.tabIndex = 0;
     el.onclick = () => { if (!getSelection().toString()) readFrom(el.closest('article'), el); };
     el.onkeydown = e => { if (e.key === 'Enter' && e.target === el) { e.preventDefault(); readFrom(el.closest('article'), el); } };
@@ -1765,11 +1785,18 @@ function buildSide() {
     docsUsage.querySelector('.usage-value').textContent = docFiles;
   }
   empty.hidden = hasVisibleReply;
-  empty.textContent = sourceButtons.every(b => hiddenSources.has(b.dataset.source))
-    ? 'Select a source to show replies.' : 'No replies to show.';
+  if (!hasVisibleReply) {
+    const sourcesOff = sourceButtons.filter(b => hiddenSources.has(b.dataset.source));
+    const tip = groups.size ? 'Your threads are hidden. Select the eye beside a thread to show it again.'
+      : sourcesOff.length ? 'To show replies, turn on a source: '
+        + sourcesOff.map(b => b.textContent.trim()).join(', ') + '.' : '';
+    document.getElementById('empty-tip').textContent = tip;
+    document.getElementById('empty-history').hidden = groups.size > 0 || !!list.querySelector('article')
+      || sourcesOff.length === sourceButtons.length;
+  }
   if (!groups.has(selectedSid) || hidden.has(selectedSid)) selectedSid = null;
-  conversations.innerHTML = `<div class="head">${groups.size} threads · click to cycle through replies`
-    + '<span class="activity-summary" role="status"></span></div>';
+  conversations.innerHTML = groups.size ? `<div class="head">${groups.size} threads · click to cycle through replies`
+    + '<span class="activity-summary" role="status"></span></div>' : '';
   groups.forEach((g, sid) => {
     const item = document.createElement('div');
     item.className = 'ci' + (hidden.has(sid) ? ' off' : '');
@@ -1908,7 +1935,7 @@ async function postDocs(body) {
     return r.ok ? (r.sid || true) : null;
   } catch (e) { status.textContent = 'could not reach the server'; return null; }
 }
-document.getElementById('add-doc').onclick = async () => {
+async function openMarkdown() {
   const api = window.pywebview?.api;
   const paths = api?.pick_docs ? (await api.pick_docs()) || []
     : [prompt('Path of a .md file on this computer (e.g. C:\\notes\\plan.md)')].filter(Boolean);
@@ -1923,7 +1950,10 @@ document.getElementById('add-doc').onclick = async () => {
   localStorage.setItem('hidden', JSON.stringify([...hidden]));
   await refresh();
   conversations.querySelector(`.ci[data-sid="${added}"]`)?.click();
-};
+}
+document.getElementById('add-doc').onclick = openMarkdown;
+document.getElementById('empty-open').onclick = openMarkdown;
+document.getElementById('empty-refresh').onclick = () => refreshBtn.click();
 buildSide();
 
 // Refresh without reloading: fetch the page, add the new cards, update the ones that grew

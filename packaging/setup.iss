@@ -1,5 +1,5 @@
 #ifndef AppVersion
-  #define AppVersion "1.9.0-rc.1"
+  #define AppVersion "1.9.0-rc.2"
 #endif
 #ifndef WebViewBootstrapper
   #error "Set WebViewBootstrapper to the signed Microsoft bootstrapper."

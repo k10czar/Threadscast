@@ -49,6 +49,10 @@ class Fixture(n.Handler):
             hours = n.thread_hours(self.headers.get("Cookie", ""))
             if hours == 1:
                 rows = rows[:1]
+            if 'started' not in cookies:
+                rows = []
+                if 'sampledoc' in cookies:
+                    rows = [dict(reply('sample', 0, 2025), app='md', count=1, next=False, prompts=[])]
             if self.path == '/stamp':
                 return self._send(200, 'application/json', json.dumps({'stamps': n.reply_stamps(rows)}).encode())
             page = n.render(rows, hours)
@@ -80,6 +84,10 @@ class Fixture(n.Handler):
         self._send(200, 'application/json', b'{"stamps":{},"ready":true,"keys":[],"pending":[]}')
 
     def do_POST(self):
+        if self.path == '/docs':
+            request = self.read_json()
+            if request.get('add') == 'example.md':
+                return self._send(200, 'application/json', b'{"ok":true,"sid":"sample"}')
         self._send(200, 'application/json', b'{}')
 
 
