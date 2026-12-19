@@ -28,16 +28,6 @@ p {
   letter-spacing: -.025em;
   margin: 10px 0 0;
   color: #78e6d0;
-  position: relative;
-  isolation: isolate;
-}
-/* Soften the horizon only where it crosses the tagline. */
-p::before {
-  content: "";
-  position: absolute;
-  inset: -34px -182px -34px 102px;
-  z-index: -1;
-  background: radial-gradient(ellipse closest-side, #06142ed9, #06142e00);
 }
 </style>
 <main>
