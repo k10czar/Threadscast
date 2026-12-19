@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claude Code text-to-speech | Threadscast</title>
+<meta name="description" content="Listen to Claude Code replies while you review a diff. Start at any paragraph and use local voices on Windows.">
+<link rel="canonical" href="https://k10czar.github.io/Threadscast/claude-code-text-to-speech/">
+<meta property="og:title" content="Claude Code text-to-speech | Threadscast">
+<meta property="og:description" content="Listen to Claude Code replies while you review a diff. Start at any paragraph and use local voices on Windows.">
+<meta property="og:url" content="https://k10czar.github.io/Threadscast/claude-code-text-to-speech/">
+<meta property="og:type" content="article">
+<meta property="og:image" content="https://k10czar.github.io/Threadscast/threadscast.webp">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="../site.css">
+
+</head>
+<body>
+<header>
+  <a class="brand" href="../"><svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" aria-hidden="true"><path d="M3 14v5M9.5 8v16M16 3v26M22.5 10v12M29 15v3"/></svg>Threadscast</a>
+  <nav><a href="../#guides">Guides</a><a lang="pt-BR" href="https://github.com/k10czar/Threadscast/blob/main/README.pt-BR.md">Português</a><a href="https://github.com/k10czar/Threadscast">GitHub ↗</a></nav>
+</header>
+<main>
+<article>
+<a href="../#guides">← All guides</a>
+<h1>Read Claude Code responses aloud</h1>
+<p>When a long review comes in, jump straight to the findings. You can listen to the explanation while keeping the diff open in your editor.</p>
+
+<ol>
+  <li>Open Claude Code on the same computer and let it finish a reply. Threadscast reads the local history under <code>~/.claude/projects</code>.</li>
+  <li>Select <b>Claude</b> in the sidebar. Click a project thread once for the latest reply or again to step back through earlier answers.</li>
+  <li>Click the speaker to hear the whole reply, or click the first finding to skip the introduction. Press <kbd>Space</kbd> to pause while you inspect a file.</li>
+</ol>
+<div class="actions"><a class="cta" href="https://github.com/k10czar/Threadscast/releases/latest">Download for Windows x64 ↓</a><a href="https://github.com/k10czar/Threadscast#run-from-source-in-a-browser">Run from source</a></div>
+<figure>
+  <a href="../threadscast.webp"><img src="../threadscast.webp" width="1800" height="1060" alt="Threadscast showing Claude and Codex example replies, a benchmark table, usage limits and playback speeds"></a>
+  <figcaption>Example conversations in Threadscast. Open the image for a closer look.</figcaption>
+</figure>
+<h2>Common questions</h2>
+<details open><summary>Can I hear my original question?</summary><p>Yes. Expand the prompt above the reply and use its own play button. This leaves playback progress for the answer untouched.</p></details>
+<details open><summary>Why is a conversation missing?</summary><p>Press <kbd>R</kbd> and check the time window in Settings → Threads. Chats that exist only on claude.ai are outside the local history.</p></details>
+</article>
+</main>
+<footer>Threadscast · MIT License <nav><a href="https://github.com/k10czar/Threadscast/issues">Report an issue</a><a href="https://github.com/k10czar/Threadscast/releases">Release notes</a></nav></footer>
+</body>
+</html>

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI agent activity monitor | Threadscast</title>
+<meta name="description" content="Monitor Claude Code and Codex activity, usage limits and unplayed answers across projects with the Threadscast Windows widget.">
+<link rel="canonical" href="https://k10czar.github.io/Threadscast/ai-agent-monitor/">
+<meta property="og:title" content="AI agent activity monitor | Threadscast">
+<meta property="og:description" content="Monitor Claude Code and Codex activity, usage limits and unplayed answers across projects with the Threadscast Windows widget.">
+<meta property="og:url" content="https://k10czar.github.io/Threadscast/ai-agent-monitor/">
+<meta property="og:type" content="article">
+<meta property="og:image" content="https://k10czar.github.io/Threadscast/threadscast.webp">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="../site.css">
+
+</head>
+<body>
+<header>
+  <a class="brand" href="../"><svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" aria-hidden="true"><path d="M3 14v5M9.5 8v16M16 3v26M22.5 10v12M29 15v3"/></svg>Threadscast</a>
+  <nav><a href="../#guides">Guides</a><a lang="pt-BR" href="https://github.com/k10czar/Threadscast/blob/main/README.pt-BR.md">Português</a><a href="https://github.com/k10czar/Threadscast">GitHub ↗</a></nav>
+</header>
+<main>
+<article>
+<a href="../#guides">← All guides</a>
+<h1>Track your coding agents</h1>
+<p>When several agents are working, the sidebar helps you decide which conversation to open next. The lights below show the same states as the app.</p>
+<div class="signals">
+  <span><i class="work"></i>Working</span>
+  <span><i class="wait"></i>Check for a question or a long pause</span>
+  <span><i class="done"></i>Ready to hear</span>
+</div>
+<ol>
+  <li>Enable both Claude and Codex. Use <b>Settings → Threads</b> to show activity from the last hour through the last seven days. The default is 24 hours.</li>
+  <li>Check red lights first. Look in the original agent window for a question, permission request or long-running command.</li>
+  <li>Check the usage panel above the threads for remaining allowances and reset times. Minimize the Windows app to keep a floating usage widget visible.</li>
+</ol>
+<div class="actions"><a class="cta" href="https://github.com/k10czar/Threadscast/releases/latest">Download for Windows x64 ↓</a><a href="https://github.com/k10czar/Threadscast#run-from-source-in-a-browser">Run from source</a></div>
+<figure>
+  <a href="../threadscast.webp"><img src="../threadscast.webp" width="1800" height="1060" alt="Threadscast showing Claude and Codex example replies, a benchmark table, usage limits and playback speeds"></a>
+  <figcaption>Example conversations in Threadscast. Open the image for a closer look.</figcaption>
+</figure>
+<h2>Common questions</h2>
+<details open><summary>Does red always require a reply?</summary><p>No. A question can trigger it immediately. Three minutes without new activity can also turn it red, including during a long command.</p></details>
+<details open><summary>Where do usage limits come from?</summary><p>Threadscast checks the Claude and Codex tools you already use. Availability depends on sign-in and what each tool reports.</p></details>
+</article>
+</main>
+<footer>Threadscast · MIT License <nav><a href="https://github.com/k10czar/Threadscast/issues">Report an issue</a><a href="https://github.com/k10czar/Threadscast/releases">Release notes</a></nav></footer>
+</body>
+</html>
