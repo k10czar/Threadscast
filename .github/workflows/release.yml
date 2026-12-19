@@ -21,7 +21,15 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  browser:
+    if: contains(github.event.inputs.tag || github.ref_name, '-rc.')
+    permissions:
+      contents: read
+    uses: ./.github/workflows/browser-preview.yml
+
   windows:
+    needs: browser
+    if: ${{ !cancelled() && (needs.browser.result == 'success' || needs.browser.result == 'skipped') }}
     runs-on: windows-latest
     env:
       TAG: ${{ github.event.inputs.tag || github.ref_name }}
@@ -67,6 +75,14 @@ jobs:
           python -m pip install pytest
           python -m pytest -q tests
 
+      - name: Collect browser previews
+        if: contains(env.TAG, '-rc.')
+        uses: actions/download-artifact@v4
+        with:
+          pattern: Threadscast-*
+          path: previews
+          merge-multiple: true
+
       - name: Publish the release
         shell: pwsh
         run: |
@@ -76,11 +92,24 @@ jobs:
           $notes = "docs/release-notes/$env:TAG.md"
           $body = if (Test-Path $notes) { (Get-Content -Raw $notes).TrimEnd() + "`n`n" } else { "" }
           $body += "## Windows x64`n`nRun Threadscast-Setup-$env:VERSION-x64.exe and allow Setup to close the running app. If an older version stays in the system tray, choose Quit there and retry.`n`nSHA-256 for Threadscast-Setup-$env:VERSION-x64.exe`n`n``$hash```n"
+          $files = @($setup)
+          $options = @()
+          if ($env:TAG -like '*-rc.*') {
+            $options = @('--prerelease', '--latest=false')
+            $body += "`n## Browser edition previews`n`nSHA-256 checksums`n`n"
+            foreach ($platform in 'linux-x64', 'macos-arm64', 'macos-x64') {
+              $archive = "previews/Threadscast-$platform.tar.gz"
+              $digest = (Get-FileHash -Algorithm SHA256 $archive -ErrorAction Stop).Hash.ToLower()
+              $files += $archive
+              $body += "- Threadscast-$platform.tar.gz ``$digest```n"
+            }
+          }
           Set-Content -Path release-body.md -Value $body -Encoding utf8
           $existing = @(gh release list --limit 200 --json tagName --jq '.[].tagName')
           if ($existing -contains $env:TAG) {
-            gh release upload $env:TAG $setup --clobber
+            gh release upload $env:TAG @files --clobber
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             gh release edit $env:TAG --notes-file release-body.md
           } else {
-            gh release create $env:TAG $setup --title "Threadscast $env:TAG" --notes-file release-body.md --target $env:GITHUB_SHA
+            gh release create $env:TAG @files @options --title "Threadscast $env:TAG" --notes-file release-body.md --target $env:GITHUB_SHA
           }
