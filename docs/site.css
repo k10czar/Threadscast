@@ -48,6 +48,26 @@ li::marker,b{color:white}
 kbd,code{color:var(--mint);overflow-wrap:anywhere}
 details{border-top:1px solid var(--edge);padding:1rem 0}
 summary{cursor:pointer;font-weight:650}
+@font-face{font-family:Flags;src:url("TwemojiCountryFlags.woff2") format("woff2");unicode-range:U+1F1E6-1F1FF;font-display:swap}
+.languages{position:relative;border:0;padding:0;z-index:2}
+.languages span{font-family:Flags,system-ui;font-size:1.12rem;line-height:1}
+.languages summary,.languages a{display:flex;align-items:center;gap:.48rem}
+.languages summary{font-weight:500;list-style:none;border:1px solid #405161;border-radius:.55rem;padding:.42rem .64rem;background:#142030}
+.languages summary::-webkit-details-marker{display:none}
+.languages summary::after{content:"";width:.38rem;height:.38rem;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-.12em) rotate(45deg);margin-left:.2rem}
+.languages[open] summary{border-color:var(--mint)}
+.languages div{position:absolute;top:calc(100% + .45rem);left:50%;transform:translateX(-50%);width:max-content;min-width:11rem;padding:.35rem;background:#142030;border:1px solid #405161;border-radius:.7rem;box-shadow:0 1rem 2rem #0006}
+.languages a{padding:.55rem .65rem;border-radius:.4rem}
+.languages a:hover,.languages a:focus-visible{background:#263649;text-decoration:none}
+.languages a[aria-current]{color:var(--mint)}
+.languages a[aria-current]::after{content:"✓";margin-left:auto}
+#preview{border-block:1px solid var(--edge)}
+#preview h2{margin-top:.85rem}
+#preview p{max-width:80ch}
+.packages{display:flex;flex-wrap:wrap;gap:.8rem;margin:1.65rem 0}
+.packages a{padding:.66rem 1rem;border:1px solid #405161;border-radius:.6rem;text-decoration:none}
+.packages a:hover{border-color:var(--mint)}
+@media(max-width:400px){header nav{font-size:.86rem;gap:.6rem}.languages summary{padding:.4rem .42rem}.packages a{width:100%}}
 article figure{margin:2.5rem 0}
 @media(max-width:880px){.hero{grid-template-columns:1fr;gap:2rem}.guide{grid-template-columns:1.6rem 1fr auto}.actions,nav,header,footer{gap:1rem}section{padding:2.4rem 0}article{margin:2.5rem auto}}
 @media(max-width:520px){header nav{width:100%;justify-content:space-between}body{font-size:16px}.guide strong{font-size:1.1rem}.signals{gap:.85rem 1.3rem}}

@@ -4,22 +4,27 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Text-to-speech for Claude Code, Codex and Markdown | Threadscast</title>
-<meta name="description" content="Listen to your AI coding agents on Windows. Read replies and Markdown aloud with offline voices, synchronized highlighting and activity alerts.">
+<meta name="description" content="Listen to Claude Code, OpenAI Codex and Markdown with offline voices, synchronized highlighting and activity alerts.">
 <link rel="canonical" href="https://k10czar.github.io/Threadscast/">
+<link rel="alternate" hreflang="en" href="https://k10czar.github.io/Threadscast/">
+<link rel="alternate" hreflang="pt-BR" href="https://k10czar.github.io/Threadscast/pt-br/">
+<link rel="alternate" hreflang="es" href="https://k10czar.github.io/Threadscast/es/">
+<link rel="alternate" hreflang="x-default" href="https://k10czar.github.io/Threadscast/">
 <meta property="og:title" content="Text-to-speech for Claude Code, Codex and Markdown | Threadscast">
-<meta property="og:description" content="Listen to your AI coding agents on Windows. Read replies and Markdown aloud with offline voices, synchronized highlighting and activity alerts.">
+<meta property="og:description" content="Listen to Claude Code, OpenAI Codex and Markdown with offline voices, synchronized highlighting and activity alerts.">
 <meta property="og:url" content="https://k10czar.github.io/Threadscast/">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://k10czar.github.io/Threadscast/threadscast.webp">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="./site.css">
+<script src="./language.js" defer></script>
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
   "name": "Threadscast",
   "url": "https://k10czar.github.io/Threadscast/",
-  "description": "Listen to your AI coding agents on Windows. Read replies and Markdown aloud with offline voices, synchronized highlighting and activity alerts.",
+  "description": "Listen to Claude Code, OpenAI Codex and Markdown with offline voices, synchronized highlighting and activity alerts.",
   "applicationCategory": "DeveloperApplication",
   "operatingSystem": "Windows",
   "downloadUrl": "https://github.com/k10czar/Threadscast/releases/latest",
@@ -36,7 +41,18 @@
 <body>
 <header>
   <a class="brand" href="./"><svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" aria-hidden="true"><path d="M3 14v5M9.5 8v16M16 3v26M22.5 10v12M29 15v3"/></svg>Threadscast</a>
-  <nav><a href="./#guides">Guides</a><a lang="pt-BR" href="https://github.com/k10czar/Threadscast/blob/main/README.pt-BR.md">Português</a><a href="https://github.com/k10czar/Threadscast">GitHub ↗</a></nav>
+  <nav>
+    <a href="./#guides">Guides</a>
+    <details class="languages">
+      <summary aria-label="Language · English"><span aria-hidden="true">🇺🇸</span> English</summary>
+      <div>
+        <a lang="en" hreflang="en" href="./" aria-current="page"><span aria-hidden="true">🇺🇸</span> English</a>
+        <a lang="pt-BR" hreflang="pt-BR" href="./pt-br/"><span aria-hidden="true">🇧🇷</span> Português</a>
+        <a lang="es" hreflang="es" href="./es/"><span aria-hidden="true">🇪🇸</span> Español</a>
+      </div>
+    </details>
+    <a href="https://github.com/k10czar/Threadscast">GitHub ↗</a>
+  </nav>
 </header>
 <main>
 <div class="hero">
@@ -44,10 +60,13 @@
     <div class="eyebrow">Open source · Text-to-speech</div>
     <h1>Listen to your <em>coding agents.</em></h1>
     <p>Hear Claude Code, OpenAI Codex and Markdown read aloud while you work. Click any paragraph to start there. Follow the highlighted text or let the voice run while you review a diff.</p>
-    <div class="actions"><a class="cta" href="https://github.com/k10czar/Threadscast/releases/latest">Download for Windows x64 ↓</a><a href="https://github.com/k10czar/Threadscast#run-from-source-in-a-browser">Run from source</a></div>
+    <div class="actions">
+  <a class="cta" href="https://github.com/k10czar/Threadscast/releases/latest">Download for Windows x64 ↓</a>
+  <a href="#preview">Test builds ↘</a>
+</div>
   </div>
   <figure>
-  <a href="./threadscast.webp"><img src="./threadscast.webp" width="1800" height="1060" alt="Threadscast showing Claude and Codex example replies, a benchmark table, usage limits and playback speeds"></a>
+  <a href="./threadscast.webp"><img src="./threadscast.webp" width="1800" height="1060" alt="Threadscast showing Claude and Codex example replies, usage limits and playback speeds"></a>
   <figcaption>Example conversations in Threadscast. Open the image for a closer look.</figcaption>
 </figure>
 </div>
@@ -60,16 +79,34 @@
 <h2>What would you like to do?</h2>
 <a class="guide" href="claude-code-text-to-speech/"><span class="number">01</span><span><strong>Read Claude Code responses aloud</strong><small>Listen to Claude Code replies while you review a diff. Start at any paragraph and use local voices on Windows.</small></span><span class="arrow" aria-hidden="true">↗</span></a>
 <a class="guide" href="codex-text-to-speech/"><span class="number">02</span><span><strong>Listen to OpenAI Codex in VS Code</strong><small>Hear OpenAI Codex responses from local sessions, including VS Code. Track new replies and listen from any paragraph.</small></span><span class="arrow" aria-hidden="true">↗</span></a>
-<a class="guide" href="markdown-reader/"><span class="number">03</span><span><strong>Listen to a Markdown document</strong><small>Read Markdown files aloud on Windows with synchronized highlighting and offline voices. Listen to headings, lists and tables.</small></span><span class="arrow" aria-hidden="true">↗</span></a>
+<a class="guide" href="markdown-reader/"><span class="number">03</span><span><strong>Listen to a Markdown document</strong><small>Read Markdown files aloud with synchronized highlighting and offline voices. Listen to headings, lists and tables.</small></span><span class="arrow" aria-hidden="true">↗</span></a>
 <a class="guide" href="ai-agent-monitor/"><span class="number">04</span><span><strong>Track your coding agents</strong><small>Monitor Claude Code and Codex activity, usage limits and unplayed answers across projects with the Threadscast Windows widget.</small></span><span class="arrow" aria-hidden="true">↗</span></a>
 <a class="guide" href="offline-text-to-speech/"><span class="number">05</span><span><strong>Use Piper or Kokoro offline</strong><small>Set up Piper or Kokoro voices for offline text-to-speech on Windows, including Brazilian Portuguese and English.</small></span><span class="arrow" aria-hidden="true">↗</span></a>
 </section>
+<section id="preview">
+<div class="eyebrow">Threadscast v1.9.0-rc.1</div>
+<h2>Choose a test build</h2>
+<p>Windows includes the desktop app. Linux and macOS open in your default browser. Extract the entire archive, then run <code>./Threadscast/Threadscast</code> from the parent folder. These previews are unsigned and macOS may block launch.</p>
+<div class="packages">
+  <a href="https://github.com/k10czar/Threadscast/releases/download/v1.9.0-rc.1/Threadscast-Setup-1.9.0-rc.1-x64.exe">Windows x64 ↓</a>
+  <a href="https://github.com/k10czar/Threadscast/releases/download/v1.9.0-rc.1/Threadscast-linux-x64.tar.gz">Linux x64 ↓</a>
+  <a href="https://github.com/k10czar/Threadscast/releases/download/v1.9.0-rc.1/Threadscast-macos-arm64.tar.gz">macOS · Apple Silicon ↓</a>
+  <a href="https://github.com/k10czar/Threadscast/releases/download/v1.9.0-rc.1/Threadscast-macos-x64.tar.gz">macOS · Intel ↓</a>
+</div>
+<a href="https://github.com/k10czar/Threadscast/releases/tag/v1.9.0-rc.1">Instructions and checksums ↗</a>
+</section>
 <section>
 <h2>Where does my text go?</h2>
-<p>Piper and Kokoro generate speech on your computer after a one-time model download.<br>The optional Microsoft Edge voice sends the selected text to Microsoft.</p>
+<p>Piper and Kokoro generate speech on your computer after a one-time model download. The optional Microsoft Edge voice sends the selected text to Microsoft.</p>
 <a href="https://github.com/k10czar/Threadscast/blob/main/PRIVACY.md">Read the privacy policy →</a>
 </section>
 </main>
-<footer>Threadscast · MIT License <nav><a href="https://github.com/k10czar/Threadscast/issues">Report an issue</a><a href="https://github.com/k10czar/Threadscast/releases">Release notes</a></nav></footer>
+<footer>Threadscast · MIT License
+<nav>
+  <a href="https://github.com/k10czar/Threadscast#run-from-source-in-a-browser">Run from source</a>
+  <a href="https://github.com/k10czar/Threadscast/issues/new?title=%5BFeature%5D%20">Suggest a feature</a>
+  <a href="https://github.com/k10czar/Threadscast/issues">Report an issue</a>
+  <a href="https://github.com/k10czar/Threadscast/releases">Release notes</a>
+</nav></footer>
 </body>
 </html>
