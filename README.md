@@ -1,5 +1,7 @@
 # 🎧 Threadscast <a href="https://github.com/k10czar/Threadscast/releases/latest"><img align="right" src="https://img.shields.io/github/v/release/k10czar/Threadscast?style=for-the-badge&label=%E2%AC%87%20Download&color=2ea44f" alt="Download the latest release"></a>
 
+**Listen. Monitor. Stay ahead.**
+
 **Text-to-speech (TTS) for [Claude Code](https://claude.com/claude-code), [OpenAI Codex](https://github.com/openai/codex) and Markdown**
 
 Listen to your coding agents while you work. Pick a reply or click a paragraph to hear it read aloud, follow the highlighted text and see which projects need your attention. Run Threadscast on Windows or from Python in your browser. Piper and Kokoro work offline after the first model download.

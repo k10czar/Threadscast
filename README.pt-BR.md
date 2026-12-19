@@ -1,5 +1,7 @@
 # 🎧 Threadscast
 
+**Listen. Monitor. Stay ahead.**
+
 **Leitura em voz alta (TTS) para Claude Code, OpenAI Codex e Markdown**
 
 Ouça a resposta de um agente enquanto trabalha em outro projeto. O Threadscast reúne conversas locais, destaca o trecho narrado e mostra quais tarefas podem precisar da sua atenção.

@@ -42,14 +42,16 @@ class Page(HTMLParser):
 
 class SiteTests(unittest.TestCase):
     def test_sharing_uses_orbit_artwork(self):
-        image = "threadscast-orbit.jpg"
+        image = "threadscast-ahead.jpg"
         self.assertTrue((ROOT / image).is_file())
         for file in ROOT.rglob("index.html"):
             with self.subTest(file=file):
                 meta = Page(file).metadata
                 self.assertEqual(meta["og:image"], BASE + image)
                 self.assertEqual(meta["twitter:image"], meta["og:image"])
-                self.assertTrue(meta["og:image:alt"])
+                self.assertIn("Listen. Monitor. Stay ahead.", meta["og:image:alt"])
+                self.assertIn('<small lang="en">Listen. Monitor. Stay ahead.</small>',
+                              file.read_text(encoding="utf-8"))
                 self.assertEqual(meta["twitter:image:alt"], meta["og:image:alt"])
 
     def test_local_audio_demos(self):

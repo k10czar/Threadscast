@@ -13,7 +13,7 @@ def render():
         page.evaluate("document.fonts.ready")
         if not page.evaluate("document.fonts.check('700 96px DM') && document.images[0].naturalWidth"):
             raise RuntimeError("Could not load the brand font or icon")
-        page.screenshot(path=here.parent / "docs" / "threadscast-orbit.jpg", quality=93)
+        page.screenshot(path=here.parent / "docs" / "threadscast-ahead.jpg", quality=93)
         browser.close()
 
 

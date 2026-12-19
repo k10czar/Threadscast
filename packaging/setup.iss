@@ -28,6 +28,8 @@ OutputBaseFilename=Threadscast-Setup-{#AppVersion}-x64
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
+WizardImageFile=wizard.png
+WizardSmallImageFile=wizard-small.png
 
 [Files]
 Source: "..\dist\{#AppName}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
