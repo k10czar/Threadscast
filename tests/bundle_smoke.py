@@ -1,4 +1,5 @@
 """Exercise a packaged browser server against a temporary, synthetic profile."""
+import io
 import json
 import os
 from pathlib import Path
@@ -7,7 +8,30 @@ import subprocess
 import sys
 import tempfile
 import time
-from urllib.request import urlopen
+import wave
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+
+
+def check_synthesis(voice):
+    origin = "http://127.0.0.1:8765"
+
+    def post(route, **fields):
+        request = Request(origin + route, json.dumps(dict(voice=voice, **fields)).encode(),
+                          {"Origin": origin, "Content-Type": "application/json"})
+        try:
+            with urlopen(request, timeout=240) as response:
+                return response.read()
+        except HTTPError as error:
+            raise RuntimeError(error.read().decode(errors="replace")) from error
+
+    result = json.loads(post("/install"))
+    assert result["ok"], result
+    audio = post("/", text="A resposta está pronta para ouvir.")
+    with wave.open(io.BytesIO(audio)) as clip:
+        duration = clip.getnframes() / clip.getframerate()
+        assert duration > .5 and any(clip.readframes(clip.getnframes())), voice
+        print(f"PASS {voice} generated {duration:.2f}s of audio", flush=True)
 
 
 def smoke(executable):
@@ -47,6 +71,9 @@ def smoke(executable):
                 setup = json.loads(get("health?voice=" + voice))
                 assert setup["package"] == package and setup["need"] != "package", setup
             print("PASS packaged server, sample conversation, static files and engine discovery")
+            if "--synthesize" in sys.argv:
+                for voice in ("piper:pt_BR-faber-medium", "kokoro:pf_dora"):
+                    check_synthesis(voice)
         finally:
             if proc.poll() is None:
                 proc.terminate()
