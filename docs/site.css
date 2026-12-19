@@ -8,6 +8,11 @@ blockquote{margin:0;padding:1.6rem;border-left:3px solid var(--mint);background:
 .versions a{font-weight:700}
 #feedback p{max-width:65ch}
 @media(prefers-reduced-motion:reduce){.signals i{animation:none}}
+#usage{display:grid;grid-template-columns:1.4fr 1fr;align-items:center;gap:clamp(2rem,5vw,5rem);border-bottom:1px solid var(--edge)}
+#usage h2{margin:.7rem 0 1rem}
+#usage figure{display:grid;place-items:center;padding:2rem 1rem;background:radial-gradient(ellipse,#25525388,transparent 72%)}
+#usage img{width:min(100%,350px)}
+@media(max-width:850px){#usage{grid-template-columns:1fr;gap:1.2rem}#usage figure{padding:0}}
 *{box-sizing:border-box}
 :root{color-scheme:dark;--mint:#83f2cd;--ink:#0b111b;--edge:#2a3646}
 body{margin:0;background:radial-gradient(ellipse at 88% 10%,#132d38,transparent 42rem),var(--ink);color:#f2f7fc;font:17px/1.6 system-ui,sans-serif}
