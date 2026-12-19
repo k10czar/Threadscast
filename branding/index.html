@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Threadscast · Guia de identidade visual</title>
+<link rel="stylesheet" href="../docs/site.css">
+<style>
+  @page { size: A4; margin: 0 }
+  body { font-size: 16px; line-height: 1.45; print-color-adjust: exact }
+  main { width: min(90%, 900px); padding: 36px 0 }
+  .top, .example { display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap }
+  .top { border-bottom: 1px solid var(--edge); padding-bottom: 24px }
+  .top > span { color: #bdcbda; font-size: .88rem }
+  h1 { font-size: 2.1rem; margin: 28px 0 12px }
+  h2 { font-size: 1.35rem; margin: 24px 0 10px }
+  p { margin: 6px 0 }
+  .colors { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin: 20px 0 }
+  .colors div { font-size: .92rem; color: #bdcbda }
+  .colors div::before { content: ""; display: block; height: 52px; border: 1px solid #ffffff26;
+    background: var(--swatch); border-radius: 8px; margin-bottom: 10px }
+  .colors b, .colors code { display: block; color: #f2f7fc }
+  .colors code { margin: 2px 0 6px }
+  .example { background: var(--ink); padding: 18px; border: 1px solid var(--edge); border-radius: 10px; margin-top: 16px }
+  .example strong { font-size: 1.55rem; letter-spacing: -.045em }
+  .example img { width: 60px; border: none; box-shadow: none }
+  .example .cta { background: var(--mint) }
+  .signals { margin-top: 14px; padding: 14px 0 }
+  .signals i { animation: none }
+  @media(max-width: 620px) { .colors { grid-template-columns: repeat(2, 1fr) } }
+  @media print { main { padding: 9mm 0 } }
+</style>
+<main>
+  <div class="top">
+    <div class="brand">
+      <img src="../docs/wave.svg" width="46" height="46" alt="">
+      <span>Threadscast<small lang="en">Listen. Monitor. Stay ahead.</small></span>
+    </div>
+    <span>Guia de identidade visual</span>
+  </div>
+  <h1>Uma onda de som sobre o azul da noite</h1>
+  <p>O azul dá profundidade ao fundo. A onda lavanda identifica o Threadscast.
+    A menta destaca a promessa da marca e indica onde agir.</p>
+  <div class="colors">
+    <div style="--swatch:var(--ink)"><b>Azul-noite</b><code>#0B111B</code>Fundo e texto sobre menta.</div>
+    <div style="--swatch:#f2f7fc"><b>Branco azulado</b><code>#F2F7FC</code>Títulos e texto principal.</div>
+    <div style="--swatch:var(--lavender)"><b>Lavanda</b><code>#B8B7FF</code>Onda da marca e barras do ícone.</div>
+    <div style="--swatch:var(--mint)"><b>Menta</b><code>#78E6D0</code>Subtítulo, links e ação principal.</div>
+  </div>
+  <h2>Proporção e contraste</h2>
+  <p>Como ponto de partida, reserve 80% da superfície para os azuis, 15% para textos e 5% para os acentos.
+    Use o azul <code>#142948</code> para iluminar o fundo atrás do produto. Em OKLCH, a menta fica a cerca de
+    80° dos azuis. Sobre o azul-noite, o contraste é de 12,6∶1 para a menta e 10,1∶1 para o lavanda.</p>
+  <h2>Assinatura e tipografia</h2>
+  <p>Use DM Sans em peso 700 para o nome e os títulos, 600 para o subtítulo e 400 para a leitura.
+    Preserve a grafia Threadscast e os três pontos da frase em inglês. Deixe ao redor da assinatura
+    pelo menos a largura de meia onda. Em espaços pequenos, use o ícone sozinho.</p>
+  <div class="example">
+    <img src="../packaging/app.ico" alt="Ícone do aplicativo">
+    <strong>Ouça enquanto programa.</strong>
+    <span class="cta">Baixar para Windows x64 ↓</span>
+  </div>
+  <h2>Aplicações</h2>
+  <p>Use a onda simétrica com a barra central clara (#F2EDFF). No ícone, centralize a abertura do arco
+    na base. Nas artes, espalhe a luz do horizonte até as bordas e deixe o planeta abaixo do subtítulo.</p>
+  <p>Nas capturas, conserve as cores reais da interface. Identifique cada estado também por texto
+    para que a leitura funcione sem depender da cor.</p>
+  <div class="signals">
+    <span><i class="work"></i>Em execução</span>
+    <span><i class="wait"></i>Precisa de atenção</span>
+    <span><i class="done"></i>Resposta pronta</span>
+  </div>
+</main>
+</html>

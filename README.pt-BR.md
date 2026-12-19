@@ -72,6 +72,10 @@ Em **Settings → Shortcuts**, clique em uma tecla e pressione a nova. Backspace
 
 Ajuste a velocidade entre 0,5× e 3×. Em **Settings → Speed presets**, configure até oito velocidades e seus atalhos.
 
+## Identidade visual
+
+[Guia de marca (PDF)](branding/Threadscast.pdf) · [Fontes e instruções para gerar as artes](branding/)
+
 ## Executar pelo navegador
 
 A [edição experimental para Linux e macOS](README.md#experimental-browser-bundles-for-linux-and-macos) abre o leitor no navegador padrão. A bandeja, o widget flutuante e o instalador são exclusivos da edição Windows.

@@ -14,7 +14,7 @@ blockquote{margin:0;padding:.5rem 1.6rem;border-left:3px solid var(--mint);font-
 @media(max-width:850px){#usage{grid-template-columns:1fr;gap:1.2rem}#usage figure{padding:0}}
 *{box-sizing:border-box}
 @font-face{font-family:"DM Sans";src:url("DMSans-Latin.woff2") format("woff2");font-weight:400 700;font-display:swap}
-:root{color-scheme:dark;--mint:#78e6d0;--ink:#0b111b;--edge:#2a3646}
+:root{color-scheme:dark;--mint:#78e6d0;--lavender:#b8b7ff;--ink:#0b111b;--edge:#2a3646}
 body{margin:0;background:radial-gradient(ellipse at 82% 19rem,#142948,transparent 40rem),var(--ink);color:#f2f7fc;font:17px/1.6 "DM Sans",system-ui,sans-serif}
 header,main,footer{width:min(1160px,90%);margin:auto}
 header,footer,nav,.actions,.brand,.signals,.signals span{display:flex;align-items:center;gap:1.35rem;flex-wrap:wrap}
@@ -26,7 +26,7 @@ a:focus-visible,summary:focus-visible{outline:3px solid #ffbc65;outline-offset:5
 nav a,.brand,.cta,.guide{text-decoration:none}
 nav a,.brand{color:#e6edf6}
 .brand{font-size:1.85rem;font-weight:700;gap:.75rem;letter-spacing:-.05em;line-height:1.1}
-.brand svg{width:2.9rem;height:2.9rem}
+.brand img{width:2.9rem;height:2.9rem;border:0;border-radius:0;box-shadow:none}
 .brand small{display:block;color:var(--mint);font-size:.8rem;font-weight:600;letter-spacing:-.01em;margin-top:.2rem}
 svg{color:var(--mint)}
 .hero{display:grid;grid-template-columns: .87fr 1.13fr;gap:4%;align-items:center;padding:clamp(2.5rem,5.5vw,5rem) 0}

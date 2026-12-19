@@ -23,8 +23,8 @@ aside {
   align-items: center; color: #f2f3ff; font: 700 41px/1.15 DM, sans-serif;
   letter-spacing: -.05em;
   background: url('../assets/orbit-earth-alpha.webp') 67% bottom / auto 66% no-repeat,
-              radial-gradient(ellipse at 60% 60%, #173565, transparent 69%),
-              linear-gradient(155deg, #101830, #060b19 70%);
+              radial-gradient(ellipse 135% 92% at 84% 76%, #214d87, #17396599 48%, #0b193300 100%),
+              linear-gradient(155deg, #0c142a, #13284b 64%, #0a162e);
 }
 aside img { margin: 74px 0 14px; width: 132px; height: 132px; }
 aside small { color: #78e6d0; font: 600 19px/1.4 DM, sans-serif; letter-spacing: -.025em; margin-top: 6px; }

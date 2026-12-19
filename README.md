@@ -166,6 +166,10 @@ This removes the task and the key binding and stops the server. `pip uninstall e
 
 At the top of `narrate.py`: `PORT`, `EDGE_VOICES` (any [edge-tts voice](https://github.com/rany2/edge-tts#changing-the-voice): `edge-tts --list-voices`), `LOCAL_VOICES` (any [Piper voice](https://huggingface.co/rhasspy/piper-voices) as `piper:<name>`, or Kokoro voice as `kokoro:<name>`), `DEFAULT_HOURS` and `THREAD_HOURS` (activity window and available choices), `PER_SESSION` (replies per thread), `IDLE_QUIT`. A voice added to `EDGE_VOICES` or `LOCAL_VOICES` shows up under its language in ⚙ Settings; Kokoro also needs its language in `KOKORO_LANG` (`local_voices.py`).
 
+## Visual identity
+
+[Brand guide (PDF)](branding/Threadscast.pdf) · [Artwork sources and rendering instructions](branding/)
+
 ## 📄 License
 
 [MIT](LICENSE). The Claude and Codex marks are their owners' trademarks, drawn from [Lobe Icons](https://github.com/lobehub/lobe-icons) (MIT); the fonts are under the SIL Open Font License, and the flag font under its own license, all in `assets/`. The Windows app also carries other packages under their own licenses, among them piper-tts, phonemizer and eSpeak NG under GPL-3.0-or-later and edge-tts partly under LGPL-3.0. The build lists them, with their versions and where to get their source, in `THIRD_PARTY_NOTICES.md` in the app folder, and copies their license files to its `licenses` folder (`packaging/notices.py`).
