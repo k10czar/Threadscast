@@ -10,8 +10,14 @@
   check(dot('A').dataset.state === 'working' && dot('B').dataset.state === 'waiting' && !dot('A').hidden
         && card('A-1').querySelector(':scope > .live') && !card('A-0').querySelector('.live')
         && document.querySelector('.activity-summary').textContent.includes('1 running · 1 waiting'), 'activity');
-  check(getComputedStyle(dot('A')).backgroundColor === 'rgb(255, 59, 48)'
-        && getComputedStyle(dot('B')).backgroundColor === 'rgb(255, 204, 0)', 'running and waiting colors');
+  const pulse = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'none' : 'live-pulse';
+  for (const [sid, id, color] of [['A', 'A-1', 'rgb(255, 149, 0)'], ['B', 'B-0', 'rgb(255, 59, 48)']]) {
+    for (const indicator of [dot(sid), card(id).querySelector('.live')]) {
+      const style = getComputedStyle(indicator);
+      check(style.backgroundImage.includes('radial-gradient') && style.boxShadow !== 'none', 'LED core and glow');
+      check(style.backgroundColor === color && style.animationName === pulse, 'activity pulse ' + id);
+    }
+  }
   latestActivity = { A: 'finished' };
   showActivity();
   check(!dot('A').hidden && card('A-1').querySelector('.live')
@@ -85,6 +91,7 @@
   latestActivity = { A: 'finished', B: 'waiting' };
   showActivity();
   check(!dot('A').hidden && getComputedStyle(dot('A')).backgroundColor === 'rgb(52, 199, 89)'
+        && getComputedStyle(dot('A')).animationName === 'none' && getComputedStyle(dot('A')).boxShadow !== 'none'
         && card('A-2').querySelector('.live').dataset.state === 'finished', 'finished unread reply');
   document.hasFocus = () => true;
   showHeader(card('A-2').querySelector('.ch'));
@@ -149,6 +156,26 @@
   for (let k = 0; k < 4; k++) await tick();
   check(long.length === 8 && ahead.join() === long.slice(1).join(), 'whole reply buffered ahead');
   stop();
+  const settingsButton = document.getElementById('settings-btn');
+  const addSpeed = document.querySelector('.add-preset');
+  const speeds = () => [...document.querySelectorAll('.preset input')];
+  const changeSpeed = (from, to) => {
+    const input = speeds().find(el => el.valueAsNumber === from);
+    input.value = to;
+    input.dispatchEvent(new Event('change'));
+  };
+  settingsButton.click();
+  for (let i = 0; i < 3; i++) addSpeed.click();
+  check(speeds().length === 8 && addSpeed.disabled, 'eight speed limit');
+  changeSpeed(2.75, 3);
+  changeSpeed(1.75, 1.5);
+  check(speeds().length === 7 && !addSpeed.disabled, 'duplicate frees a speed slot');
+  settingsButton.click();
+  settingsButton.click();
+  addSpeed.click();
+  const savedRates = JSON.parse(localStorage.getItem('speed-presets')).map(p => p.rate);
+  check(speeds().length === 8 && new Set(savedRates).size === 8 && savedRates.includes(1.75)
+        && document.querySelectorAll('#presets button').length === 8, 'add missing speed with 1x and 3x present');
   const hours = document.getElementById('thread-hours');
   check(hours.value === '24', 'default activity window');
   hours.value = '1';

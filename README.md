@@ -1,8 +1,10 @@
 # 🎧 Threadscast <a href="https://github.com/k10czar/Threadscast/releases/latest"><img align="right" src="https://img.shields.io/github/v/release/k10czar/Threadscast?style=for-the-badge&label=%E2%AC%87%20Download&color=2ea44f" alt="Download the latest release"></a>
 
-Read and listen to the replies of your coding agents, [Claude Code](https://claude.com/claude-code), [Codex](https://github.com/openai/codex) and your Markdowns *(more in the future...)*, in a browser page, with natural voices, adjustable speed and a highlight that follows the reading.
+**Text-to-speech (TTS) for [Claude Code](https://claude.com/claude-code), [OpenAI Codex](https://github.com/openai/codex) and Markdown**
 
-Threadscast gives Claude Code, Codex and your Markdown files a shared read-aloud page: each conversation with an agent, and each `.md` file you add, is a thread, and it casts your many threads into one place to read and listen to, a bit like a podcast. It collects the replies of your recent threads across your projects. It was called Replies Narration before.
+Listen to your coding agents while you work. Pick a reply or click a paragraph to hear it read aloud, follow the highlighted text and see which projects need your attention. Run Threadscast on Windows or from Python in your browser. Piper and Kokoro work offline after the first model download.
+
+[Download for Windows x64](https://github.com/k10czar/Threadscast/releases/latest) · [Português do Brasil](README.pt-BR.md) · [FAQ](#faq) · [Privacy](PRIVACY.md)
 
 <a href="docs/threadscast.webp"><img src="docs/threadscast.webp" align="right" width="460" alt="Threadscast in the Orbit theme with made-up replies: the toolbar with speed, model and voice, the sidebar with sources, usage limits and threads, and reply cards with colored words, a table and navigation buttons"></a>
 
@@ -12,7 +14,7 @@ Threadscast gives Claude Code, Codex and your Markdown files a shared read-aloud
 - 🔎 **Sources.** Use the Claude, Codex and Docs buttons at the top of the sidebar to show or hide their replies. All are on by default, and the browser remembers your choices.
 - 📄 **Docs.** The + beside the sources adds a Markdown file (`.md`, up to 1 MB) to read and listen to like a thread: the whole file is one card, titled by its `#` heading or its file name. The app opens a file dialog; in a browser, paste the file's path. Edits to the file light up 🔄 like new replies, and − on its row takes it out of the list without touching the file.
 - 📊 **Usage remaining.** Compare the short and weekly account limits for Claude and Codex, with a countdown to the short limit's reset and the weekly reset time in your local time zone. The mark on each bar shows how much time is left before the reset: a bar that reaches past it means your usage will last at the current average pace. The app reads limits through the signed-in CLIs every two minutes while the page is open.
-- 🚦 **Thread activity.** A single dot in the top-right corner of each thread and its newest reply pulses red while running, turns yellow for a question or after three quiet minutes, and turns green for a finished reply you haven't played yet. Green clears in both places when any line of the latest reply starts playing. Viewing the card or playing your prompt keeps it green. A long command can also trigger yellow. The top of the sidebar says how many are running, or that all are idle. The page checks every 5 seconds.
+- 🚦 **Thread activity.** A single dot in the top-right corner of each thread and its newest reply pulses orange while running, pulses red for a question or after three quiet minutes, and turns green for a finished reply you haven't played yet. Green clears in both places when any line of the latest reply starts playing. Viewing the card or playing your prompt keeps it green. A long command can also trigger a red pulse. The top of the sidebar says how many are running, or that all are idle. The page checks every 5 seconds.
 - 🧭 **Navigation.** Select a thread to jump to its newest reply. Click it again to cycle through older replies. The selected thread has an outline, and each thread keeps its color across refreshes. The eye hides a thread.
 - ✓ **Played replies.** Each part fades when its audio finishes, in any voice or language. The counter beside the title shows completed parts. Lines containing only symbols, such as `---`, count as read without requesting audio. When every part is complete, a check mark replaces the counter and the card fades to half saturation. The sidebar shows a check mark once all listed replies with audio are complete.
 - 💬 **Your prompts.** Expand a one-line preview to see your request or a follow-up in context. Press its play button to hear just that prompt. Reading or buffering replies skips prompts.
@@ -29,6 +31,28 @@ Threadscast gives Claude Code, Codex and your Markdown files a shared read-aloud
 - ⚠️ **Something missing?** When the chosen voice's package (`edge-tts`, `piper-tts`, `kokoro-onnx`) is not installed, or its model is not downloaded, the page says so. Its button installs the package with pip for the server's Python and downloads the model once to `%LOCALAPPDATA%\Threadscast\voices`.
 
 <br clear="right">
+
+## FAQ
+
+### How do I make Claude Code read responses aloud?
+
+Open Threadscast on the computer where you use Claude Code. Select Claude in the sidebar, choose a conversation and click the speaker on a reply. Click any paragraph to start there instead.
+
+### How do I listen to OpenAI Codex responses?
+
+Enable Codex in the sidebar and press **R** to refresh. Threadscast reads local Codex sessions, including those from VS Code. Conversations available only in the cloud do not appear.
+
+### Can I use text-to-speech offline?
+
+Yes. Pick Piper or Kokoro and download a voice once. Both synthesize speech on your CPU. The optional Microsoft Edge voice sends the selected text to Microsoft.
+
+### How do I monitor multiple coding agents?
+
+Keep both sources enabled. The sidebar shows recent conversations across projects. An orange pulse means work is in progress, a red pulse suggests the agent may need you, and green marks an unplayed answer.
+
+### How can I check Claude Code and Codex usage limits?
+
+Check the usage panel above the conversation list. It shows remaining allowance and reset times when available through your signed-in tools. On Windows, minimize the app to see the floating widget.
 
 ## ⚙️ How it works
 
@@ -61,7 +85,7 @@ The full notice is in [PRIVACY.md](PRIVACY.md) and behind **🔒 Privacy** in �
 
 ### Windows desktop app
 
-Run the installer and open **Threadscast** from the Start menu. The app runs the local service while its window is open and saves your preferences in its own Windows profile. It updates a Replies Narration install in place and keeps its preferences. Minimize the app to keep the Claude and Codex limits visible in a floating, translucent widget, with how many threads are still running and the number of new replies since the app opened. Click Open app to restore the main window, or hide the widget until the next time you minimize. **⚙ Settings** in the toolbar picks the voice languages (in the browser too), turns the widget on or off, sets its opacity, and can send the app to the system tray when you minimize or close it. With close to tray on, quit from the tray icon's menu. It carries the Piper and Kokoro engines, so the local voices only download their models on first use. It uses the Microsoft Edge WebView2 Runtime, which Setup installs if needed.
+Run the installer and let Setup close **Threadscast** if it is running. If an older version stays in the system tray, choose Quit there and retry. Open **Threadscast** from the Start menu. The app runs the local service while its window is open and saves your preferences in its own Windows profile. It updates a Replies Narration install in place and keeps its preferences. Minimize the app to keep the Claude and Codex limits visible in a floating, translucent widget, with how many threads are still running and the number of new replies since the app opened. Click Open app to restore the main window, or hide the widget until the next time you minimize. **⚙ Settings** in the toolbar picks the voice languages (in the browser too), turns the widget on or off, sets its opacity, and can send the app to the system tray when you minimize or close it. With close to tray on, quit from the tray icon's menu. It carries the Piper and Kokoro engines, so the local voices only download their models on first use. It uses the Microsoft Edge WebView2 Runtime, which Setup installs if needed.
 
 To build the installer from this checkout, use 64-bit Python and [Inno Setup](https://jrsoftware.org/inno-setup/downloads). Install the build dependencies with `python -m pip install -r requirements-desktop.txt`, then run `python packaging/build.py --inno 'C:/path/to/ISCC.exe'` in PowerShell. The installer is written to `dist/Threadscast-Setup-<version>-x64.exe`.
 

@@ -75,7 +75,7 @@ jobs:
           $hash = (Get-FileHash -Algorithm SHA256 $setup).Hash.ToLower()
           $notes = "docs/release-notes/$env:TAG.md"
           $body = if (Test-Path $notes) { (Get-Content -Raw $notes).TrimEnd() + "`n`n" } else { "" }
-          $body += "## Windows x64`n`nQuit Threadscast from the system tray before running Threadscast-Setup-$env:VERSION-x64.exe. The installer updates existing installations in place.`n`nSHA-256 for Threadscast-Setup-$env:VERSION-x64.exe`n`n``$hash```n"
+          $body += "## Windows x64`n`nRun Threadscast-Setup-$env:VERSION-x64.exe and allow Setup to close the running app. If an older version stays in the system tray, choose Quit there and retry.`n`nSHA-256 for Threadscast-Setup-$env:VERSION-x64.exe`n`n``$hash```n"
           Set-Content -Path release-body.md -Value $body -Encoding utf8
           $existing = @(gh release list --limit 200 --json tagName --jq '.[].tagName')
           if ($existing -contains $env:TAG) {

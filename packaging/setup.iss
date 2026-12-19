@@ -1,5 +1,5 @@
 #ifndef AppVersion
-  #define AppVersion "1.8.0"
+  #define AppVersion "1.8.1"
 #endif
 #ifndef WebViewBootstrapper
   #error "Set WebViewBootstrapper to the signed Microsoft bootstrapper."
@@ -18,7 +18,9 @@ DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-AppMutex=Local\{#AppId}
+; Let Restart Manager close the running copy at install time. [Run] handles reopening.
+CloseApplications=yes
+RestartApplications=no
 UninstallDisplayIcon={app}\{#AppName}.exe
 SetupIconFile=app.ico
 OutputDir=..\dist
@@ -43,6 +45,13 @@ Name: "{userprograms}\{#AppName}"; Filename: "{app}\{#AppName}.exe"; WorkingDir:
 Filename: "{app}\{#AppName}.exe"; Description: "Open {#AppName}"; Flags: nowait postinstall skipifsilent
 
 [Code]
+function InitializeUninstall: Boolean;
+begin
+  Result := not CheckForMutexes('Local\{#AppId}');
+  if not Result then
+    MsgBox('Quit Threadscast from the system tray before uninstalling.', mbInformation, MB_OK);
+end;
+
 function HasWebView2: Boolean;
 var
   Key, Version: String;
@@ -58,6 +67,8 @@ var
   ExitCode: Integer;
 begin
   Result := '';
+  // A close request during an update must exit even with close-to-tray enabled.
+  CreateMutex('Local\{#AppId}.Updating');
   if HasWebView2 then
     exit;
   ExtractTemporaryFile('MicrosoftEdgeWebview2Setup.exe');

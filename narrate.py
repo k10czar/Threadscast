@@ -35,7 +35,7 @@ import local_voices
 from audio_cache import AudioCache
 from usage_limits import REFRESH_SECONDS, usage_snapshot
 
-VERSION = "1.8.0"  # the app's version; packaging/build.py reads it from here
+VERSION = "1.8.1"  # the app's version; packaging/build.py reads it from here
 REPO = "k10czar/Threadscast"
 HOME = os.path.expanduser("~")
 PORT = 8765
@@ -886,7 +886,7 @@ SETTINGS_JS = r"""
       input.setAttribute('aria-label', 'Speed');
       input.onchange = () => {
         if (!isFinite(parseFloat(input.value))) return showKeys();
-        p.rate = clampRate(parseFloat(input.value)); savePresets(); showKeys();
+        p.rate = clampRate(parseFloat(input.value)); savePresets(); showHints(); showKeys();
       };
       remove.type = 'button'; remove.className = 'remove'; remove.textContent = '✕'; remove.title = 'Remove this speed';
       remove.disabled = presets.length === 1;
@@ -903,8 +903,14 @@ SETTINGS_JS = r"""
   }
   addPreset.onclick = e => {
     e.stopPropagation();
-    const next = clampRate(Math.max(...presets.map(p => p.rate)) + 0.25);
-    presets.push({ rate: presets.some(p => p.rate === next) ? 1 : next, key: '' });
+    const used = new Set(presets.map(p => p.rate));
+    let next = clampRate(Math.max(...used) + 0.25);
+    // At 3x, fill a gap. There are nine quarter steps from 1x to 3x for eight slots.
+    if (used.has(next)) {
+      next = 1;
+      while (used.has(next)) next += 0.25;
+    }
+    presets.push({ rate: next, key: '' });
     savePresets(); showKeys();
   };
   panel.querySelector('.reset-keys').onclick = e => {
@@ -1057,7 +1063,7 @@ async function checkActivity() {{
     const working = states.filter(s => s === 'working').length, waiting = states.filter(s => s === 'waiting').length;
     const dot = activityLine.querySelector('.live');
     dot.hidden = !working && !waiting;
-    dot.dataset.state = working ? 'working' : waiting ? 'waiting' : '';
+    dot.dataset.state = waiting ? 'waiting' : working ? 'working' : '';
     activityLine.querySelector('.text').textContent = working || waiting
       ? [working && `${{working}} running`, waiting && `${{waiting}} waiting`].filter(Boolean).join(' · ')
       : 'All idle';

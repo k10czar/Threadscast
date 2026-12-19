@@ -33,6 +33,19 @@ DEFAULT_SETTINGS = {"widget_on_minimize": True, "minimize_to_tray": False, "clos
                     "widget_opacity": 0.85}
 
 
+def update_in_progress():
+    """Setup creates this marker before Windows Restart Manager requests shutdown."""
+    kernel32 = ctypes.WinDLL("kernel32")
+    kernel32.OpenMutexW.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.LPCWSTR)
+    kernel32.OpenMutexW.restype = wintypes.HANDLE
+    kernel32.CloseHandle.argtypes = (wintypes.HANDLE,)
+    handle = kernel32.OpenMutexW(0x00100000, False, MUTEX_NAME + ".Updating")  # SYNCHRONIZE
+    if not handle:
+        return False
+    kernel32.CloseHandle(handle)
+    return True
+
+
 def clean_setting(key, value):
     """Booleans stay booleans; the widget opacity is clamped to a readable range."""
     if key == "widget_opacity":
@@ -262,7 +275,7 @@ def connect_windows(main_window, widget):
             sync_widget()
 
     def on_closing():
-        if SETTINGS["close_to_tray"] and not state["quitting"]:
+        if SETTINGS["close_to_tray"] and not state["quitting"] and not update_in_progress():
             Thread(target=to_tray, daemon=True).start()
             return False  # cancels the close
         return True
