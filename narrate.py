@@ -35,7 +35,7 @@ import local_voices
 from audio_cache import AudioCache
 from usage_limits import REFRESH_SECONDS, usage_snapshot
 
-VERSION = "1.9.0-rc.2"  # the app's version; packaging/build.py reads it from here
+VERSION = "1.9.0-rc.3"  # the app's version; packaging/build.py reads it from here
 REPO = "k10czar/Threadscast"
 HOME = os.path.expanduser("~")
 PORT = 8765
@@ -865,7 +865,7 @@ SETTINGS_JS = r"""
       endCapture();
       b.classList.add('on'); b.textContent = 'press a key';
       const onKey = ev => {
-        if (['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'Tab'].includes(ev.key) || ev.ctrlKey || ev.altKey || ev.metaKey) return;
+        if (isMediaKey(ev.key) || ['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'Tab'].includes(ev.key) || ev.ctrlKey || ev.altKey || ev.metaKey) return;
         ev.preventDefault(); ev.stopImmediatePropagation();
         endCapture();
         if (ev.key === 'Escape') return showKeys();
@@ -1177,7 +1177,7 @@ def render(replies, hours=DEFAULT_HOURS):
 <span class="grp"><label for="engine">Model</label><select id="engine" aria-label="Voice model"><button><selectedcontent></selectedcontent></button>{engine_options()}</select>
 <label for="voice">Voice</label><select id="voice" aria-label="Voice">{voices}</select>
 <span id="voice-state" class="voice-state" role="img" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><circle class="track" cx="10" cy="10" r="8"/><circle class="arc" cx="10" cy="10" r="8"/><path class="tick" d="M6.2 10.4l2.5 2.4 5-5.2"/></svg></span></span>
-<span class="grp"><button id="refresh" title="Bring in new replies without reloading (R)">🔄<span class="btn-text"> Refresh</span></button>
+<span class="grp"><button id="refresh" title="Bring in new replies without reloading">🔄<span class="btn-text"> Refresh</span></button>
 <button type="button" id="auto-refresh" aria-label="Auto-refresh replies" aria-pressed="false">Auto</button>
 <span id="status"></span></span>
 <span class="grp" id="settings-grp"><button id="update-btn" hidden aria-expanded="false" aria-controls="update-note">⚠️</button><button id="settings-btn" aria-expanded="false" aria-controls="settings" title="Settings">⚙<span class="btn-text"> Settings</span></button></span>
@@ -1473,15 +1473,35 @@ themeSelect.onchange = () => {
 const clampRate = r => Math.min(3, Math.max(0.5, Math.round(r * 100) / 100));
 const rateLabel = r => String(r).replace('.', ',') + 'x';
 const DEFAULT_PRESETS = [1, 1.25, 1.5, 1.75, 2].map(rate => ({ rate, key: '' }));
-const SHORTCUTS = [['pause', 'Pause or resume', ' '], ['stop', 'Stop', 'Escape'], ['next', 'Next card', 'j'],
-  ['previous', 'Previous card', 'k'], ['older', 'Previous reply of the thread', '['], ['newer', 'Next reply of the thread', ']'],
-  ['read', 'Read the top card', 'l'], ['faster', 'Faster', '+'], ['slower', 'Slower', '-'], ['refresh', 'Bring in new replies', 'r']];
+const SHORTCUTS = [['pause', 'Pause or resume', ' '], ['stop', 'Stop', 'Escape'],
+  ['previous', 'Previous card', 'ArrowUp'], ['next', 'Next card', 'ArrowDown'],
+  ['older', 'Older reply in this thread', 'ArrowLeft'], ['newer', 'Newer reply in this thread', 'ArrowRight'],
+  ['read', 'Read the top card', 'l'], ['faster', 'Faster', '+'], ['slower', 'Slower', '-'], ['refresh', 'Refresh replies', 'F5']];
 const DEFAULT_HOTKEYS = Object.fromEntries(SHORTCUTS.map(([id, , key]) => [id, key]));
 const loadJSON = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch (e) { return fallback; } };
 let presets = loadJSON('speed-presets', DEFAULT_PRESETS)
   .filter(p => typeof p?.rate === 'number').map(p => ({ rate: clampRate(p.rate), key: p.key || '' }));
 if (!presets.length) presets = DEFAULT_PRESETS;
-let hotkeys = { ...DEFAULT_HOTKEYS, ...loadJSON('hotkeys', {}) };
+const isMediaKey = key => /^(Media|AudioVolume|Volume|LaunchMedia)/.test(key);
+// Earlier versions saved all defaults even when only one binding was edited.
+function resolveHotkeys(saved, version, speeds) {
+  const old = {};
+  if (version < 2) Object.assign(old, { next: 'j', previous: 'k', refresh: 'r' });
+  if (version < 3) Object.assign(old, { older: '[', newer: ']' });
+  const taken = new Set(speeds.map(p => p.key));
+  const keys = {};
+  for (const id in DEFAULT_HOTKEYS) {
+    const key = saved[id];
+    if (typeof key !== 'string' || key === old[id] || isMediaKey(key)) continue;
+    keys[id] = key;
+    taken.add(key);
+  }
+  for (const [id, key] of Object.entries(DEFAULT_HOTKEYS)) {
+    if (!(id in keys)) keys[id] = taken.has(key) ? '' : key;
+  }
+  return keys;
+}
+let hotkeys = resolveHotkeys(loadJSON('hotkeys', {}), Number(localStorage.getItem('hotkeys-version')), presets);
 const keyName = key => ({ ' ': 'Space', Escape: 'Esc', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→' }[key] || key);
 const kbd = key => `<kbd>${keyName(key).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`)}</kbd>`;
 function savePresets() {
@@ -1490,7 +1510,11 @@ function savePresets() {
   localStorage.setItem('speed-presets', JSON.stringify(presets));
   showPresets();
 }
-function saveHotkeys() { localStorage.setItem('hotkeys', JSON.stringify(hotkeys)); showHints(); }
+function saveHotkeys() {
+  localStorage.setItem('hotkeys', JSON.stringify(hotkeys));
+  localStorage.setItem('hotkeys-version', '3');
+  showHints();
+}
 // Gives a key to one shortcut or preset and takes it from any other.
 function claimKey(key) {
   if (!key) return;
@@ -1509,11 +1533,11 @@ function showPresets() {
 }
 function showHints() {
   const k = id => hotkeys[id] ? kbd(hotkeys[id]) : '';
-  const parts = [[k('pause'), 'pause'], [k('stop'), 'stop'], [k('next') + k('previous'), 'cards'],
-    [k('older') + k('newer'), 'thread'], [k('read'), 'read']].filter(([keys]) => keys);
+  const parts = [[k('pause'), 'pause'], [k('stop'), 'stop'], [k('previous') + k('next'), 'cards'],
+    [k('older') + k('newer'), 'replies'], [k('read'), 'read']].filter(([keys]) => keys);
   const hints = document.getElementById('hints');
   hints.innerHTML = parts.map(([keys, what]) => `${keys} ${what}`).join(' · ');
-  hints.title = SHORTCUTS.filter(([id]) => hotkeys[id]).map(([id, what]) => `${keyName(hotkeys[id])} ${what.toLowerCase()}`)
+  hints.title = SHORTCUTS.filter(([id]) => id !== 'refresh' && hotkeys[id]).map(([id, what]) => `${keyName(hotkeys[id])} ${what.toLowerCase()}`)
     .concat(presets.filter(p => p.key).map(p => `${keyName(p.key)} ${rateLabel(p.rate)}`), ['click a paragraph to read from there']).join(' · ');
 }
 function setRate(r) {
@@ -1758,6 +1782,15 @@ function markCur() {
     }
   });
 }
+function selectReply(item, cards, index) {
+  const sid = item.dataset.sid;
+  selectedSid = curSid = sid;
+  cycle[sid] = index + 1;
+  item.querySelector('.n').textContent = `${index + 1}/${cards.length}`;
+  item.style.setProperty('--p', (index + 1) / cards.length);
+  markCur();
+  goTo(cards[index]);
+}
 function buildSide() {
   replyHistory.sync(list);
   const groups = new Map();
@@ -1824,15 +1857,7 @@ function buildSide() {
     project.append(icon, g.proj);
     item.onclick = () => {
       if (hidden.has(sid)) return;
-      const switching = selectedSid !== sid;
-      selectedSid = sid;
-      curSid = sid;
-      markCur();
-      const i = switching ? 0 : (cycle[sid] || 0) % g.cards.length;
-      cycle[sid] = i + 1;
-      goTo(g.cards[i]);
-      item.querySelector('.n').textContent = `${i + 1}/${g.cards.length}`;
-      item.style.setProperty('--p', (i + 1) / g.cards.length);
+      selectReply(item, g.cards, selectedSid === sid ? (cycle[sid] || 0) % g.cards.length : 0);
     };
     item.onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === item) { e.preventDefault(); item.onclick(); } };
     item.querySelector('.buffer-group').onclick = e => {
@@ -2073,29 +2098,52 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) chec
 const visibleCards = () => [...list.querySelectorAll(':scope > article:not(.hid)')];
 function topCard() {
   const cards = visibleCards();
-  if (navCard && cards.includes(navCard) && Date.now() - navAt < 1200) return navCard;
+  if (navCard && cards.includes(navCard)) {
+    const rect = navCard.getBoundingClientRect();
+    // Short cards near the end cannot always scroll to the top.
+    if (Date.now() - navAt < 1200 || (rect.top < innerHeight && rect.bottom > head.offsetHeight &&
+        scrollY + innerHeight >= document.documentElement.scrollHeight - 1)) return navCard;
+  }
   return cards.find(a => a.getBoundingClientRect().bottom > head.offsetHeight + 8) || cards[0];
+}
+function navigate(action) {
+  const cards = visibleCards(), cur = topCard();
+  const rows = [...conversations.querySelectorAll('.ci:not(.off)')];
+  if (!cur) return;
+  let target;
+  if (action === 'older' || action === 'newer') {
+    const button = cur.querySelector(action === 'older' ? '.nav.old' : '.nav.new');
+    if (!button || button.disabled) return;
+    target = document.getElementById(button.dataset.go);
+    if (target?.dataset.sid !== cur.dataset.sid) return;
+  } else {
+    target = cards[cards.indexOf(cur) + (action === 'next' ? 1 : -1)];
+  }
+  if (!cards.includes(target)) return;
+  const sid = target.dataset.sid;
+  const replies = cards.filter(card => card.dataset.sid === sid);
+  selectReply(rows.find(row => row.dataset.sid === sid), replies, replies.indexOf(target));
 }
 document.addEventListener('keydown', e => {
   const tag = e.target.tagName;
-  if (e.key === 'Escape' && hotkeys.stop === 'Escape') stop();
-  if (e.ctrlKey || e.metaKey || e.altKey || tag === 'INPUT' || tag === 'SELECT' ||
+  if (e.defaultPrevented || e.isComposing || isMediaKey(e.key) || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === 'F5' && e.shiftKey) return;
+  if (document.querySelector('dialog[open]')) return;
+  if (e.key === 'Escape' && hotkeys.stop === 'Escape') return stop();
+  if ((e.key !== 'F5' && (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || e.target.isContentEditable)) ||
       ([' ', 'Enter'].includes(e.key) && e.target.closest('summary, button, .ci'))) return;
   const key = e.key === '=' && hotkeys.faster === '+' ? '+' : e.key;  // + without Shift
   const preset = presets.find(p => p.key === key);
-  if (preset) return setRate(preset.rate);
+  if (preset) { e.preventDefault(); return setRate(preset.rate); }
   const action = Object.keys(hotkeys).find(id => hotkeys[id] === key);
-  if (action === 'refresh') refresh();
+  if (!action) return;
+  e.preventDefault();
+  if (action === 'refresh') { if (!e.repeat) refresh(); }
   else if (action === 'stop') stop();
   else if (action === 'pause' && player.src && !(key === ' ' && tag === 'BUTTON')) {
     e.preventDefault(); player.paused ? player.play() : player.pause();
   }
-  else if (action === 'next' || action === 'previous') {
-    const cards = visibleCards(), cur = topCard();
-    const target = cards[cards.indexOf(cur) + (action === 'next' ? 1 : -1)];
-    if (target) goTo(target);
-  }
-  else if (action === 'older' || action === 'newer') topCard()?.querySelector(action === 'older' ? '.nav.old' : '.nav.new')?.click();
+  else if (['next', 'previous', 'older', 'newer'].includes(action)) navigate(action);
   else if (action === 'read') { const cur = topCard(); if (cur) readFrom(cur, null); }
   else if (action === 'faster') setRate(rate + 0.25);
   else if (action === 'slower') setRate(rate - 0.25);

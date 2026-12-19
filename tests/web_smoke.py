@@ -36,6 +36,7 @@ class Fixture(n.Handler):
                 rows = [reply('A', 2, 2099), *rows, reply('C', 0, 2021)]
                 rows[0]['md'] = '---\n…\n✨'
                 rows[1]['count'] = 3  # Force replacement of the partially played card.
+                rows[1]['next'] = True
                 rows[-1]['md'] = '\n'.join(f'Part {k}' for k in range(8))  # longer than a few blocks
             if stage >= 2:
                 rows[1]['md'] += '\nNew paragraph'

@@ -1,5 +1,7 @@
 (async () => {
   const check = (value, label) => { if (!value) throw Error(label); };
+  const press = (key, target = document.body, options = {}) =>
+    !target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...options }));
   const row = sid => document.querySelector('.ci[data-sid="' + sid + '"]');
   const card = id => document.getElementById(id);
   const help = card('empty');
@@ -272,7 +274,8 @@
   check(player.src === beforeAppend && spoken(currentLast()) === 'Added once', 'auto detects only playing card changed');
   await player.onended();
   document.cookie = 'append=2';
-  const manual = refresh();
+  check(press('F5') && refreshing, 'F5 refreshes in place during playback');
+  const manual = refreshing;
   await player.onended();
   await manual;
   check(currentLast().matches('.reading') && spoken(currentLast()) === 'Added twice', 'manual refresh while last part ends');
@@ -324,5 +327,41 @@
   hours.value = '72';
   await hours.onchange();
   check(row('A') && row('C') && document.cookie.includes('threadscast_hours=72'), 'restore and remember window');
+  const migrated = resolveHotkeys({ next: 'j', previous: 'x', refresh: 'r', read: 'ArrowLeft', older: '' },
+                                  0, [{ key: 'ArrowDown' }]);
+  check(migrated.next === '' && migrated.previous === 'x' && migrated.refresh === 'F5' &&
+        migrated.read === 'ArrowLeft' && migrated.older === '',
+        'preserve overrides, cleared actions and speed bindings');
+  const upgraded = resolveHotkeys({next: 'j', older: '[', newer: ']'}, 2, []);
+  check(upgraded.next === 'j' && upgraded.older === 'ArrowLeft' && upgraded.newer === 'ArrowRight',
+        'migrate bracket defaults without losing custom card key');
+  check(resolveHotkeys({older: '[', newer: 'x'}, 3, []).older === '[', 'keep explicitly assigned bracket');
+  const hints = card('hints');
+  check(hints.textContent.includes('↑↓') && hints.textContent.includes('←→') &&
+        !hints.textContent.includes('F5') && !hints.title.includes('F5') &&
+        document.querySelector('.shortcuts').textContent.includes('F5'), 'navigation hints and settings');
+  check(!press('ArrowUp', hours) && !press('ArrowLeft', document.body, {altKey: true}) &&
+        !press('MediaPlayPause') && !press('MediaTrackNext'), 'let controls and media keys work');
+  settingsButton.click();
+  goTo(card('B-0'));
+  check(press('ArrowDown') && navCard === card('A-2'), 'next card');
+  check(press('ArrowDown') && navCard === card('A-1') && row('A').matches('.selected'), 'sequential cards');
+  check(press('ArrowLeft') && navCard === card('A-0'), 'older reply in the same thread');
+  check(press('ArrowLeft') && navCard === card('A-0'), 'stay on oldest reply');
+  check(press('ArrowRight') && navCard === card('A-1'), 'newer reply in the same thread');
+  check(press('ArrowRight') && navCard === card('A-2'), 'reach newest reply');
+  check(press('ArrowRight') && navCard === card('A-2'), 'stay on newest reply');
+  check(press('ArrowUp') && navCard === card('B-0'), 'previous card');
+  row('A').querySelector('.eye').click();
+  check(press('ArrowDown') && navCard === card('C-0'), 'skip hidden threads');
+  check(!press('r') && !press('j') && !press('k'), 'old defaults freed');
+  settingsButton.click();
+  const nextKey = () => document.querySelectorAll('.shortcuts .key')[SHORTCUTS.findIndex(([id]) => id === 'next')];
+  nextKey().click();
+  check(!press('MediaPlayPause') && press('j') && hotkeys.next === 'j', 'ignore media during key capture');
+  check(localStorage.getItem('hotkeys-version') === '3' && JSON.parse(localStorage.getItem('hotkeys')).next === 'j',
+        'persist explicitly chosen legacy key');
+  document.querySelector('.reset-keys').click();
+  check(hotkeys.next === 'ArrowDown' && hotkeys.refresh === 'F5', 'reset to new defaults');
   document.title = 'PASS';
 })().catch(error => document.title = 'FAIL ' + error.stack);

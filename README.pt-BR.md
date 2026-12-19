@@ -36,7 +36,7 @@ O painel de uso mostra o saldo e os horários de renovação quando disponíveis
 
 ## Como encontrar uma conversa antiga
 
-Com **Auto** ligado, o app verifica mudanças a cada 15 segundos enquanto a página está visível ou uma resposta está tocando. Linhas acrescentadas ao fim dessa resposta entram na fila sem interromper o áudio. O Auto confere novamente ao chegar ao fim. Se trechos anteriores forem reescritos, a leitura mantém a ordem original e a próxima atualização após a reprodução traz a revisão. Desligue **Auto** para receber apenas o aviso de novidades. Você pode atualizar na hora com **R** ou 🔄.
+Com **Auto** ligado, o app verifica mudanças a cada 15 segundos enquanto a página está visível ou uma resposta está tocando. Linhas acrescentadas ao fim dessa resposta entram na fila sem interromper o áudio. O Auto confere novamente ao chegar ao fim. Se trechos anteriores forem reescritos, a leitura mantém a ordem original e a próxima atualização após a reprodução traz a revisão. Desligue **Auto** para receber apenas o aviso de novidades. Você pode atualizar na hora com **F5** ou 🔄.
 
 Em **Settings → Threads**, escolha um intervalo de 1 hora a 7 dias. O padrão é de 24 horas desde a última interação, com até dez respostas por conversa. Documentos ficam visíveis independentemente da idade.
 
@@ -52,13 +52,18 @@ Em **Settings**, clique em **Suggest Feature** ao lado de **Privacy** para abrir
 
 ## Atalhos
 
+Estes são os padrões da prévia 1.9.0-rc.3. As versões 1.8.1 e 1.9.0-rc.2 usam **K / J** para os cartões e **R** para atualizar.
+
+Em **Settings → Shortcuts**, clique em uma tecla e pressione a nova. Backspace remove o atalho e **Reset** restaura os padrões. As teclas de mídia ficam livres para o player de música.
+
 | Tecla | Ação |
 | --- | --- |
 | Espaço / Esc | Pausar ou retomar / parar |
-| J / K | Próximo cartão / cartão anterior |
+| ↑ / ↓ | Cartão visível anterior / seguinte |
+| ← / → | Resposta mais antiga / mais recente na mesma conversa |
 | L | Ouvir o cartão no topo |
 | + / − | Aumentar / diminuir a velocidade |
-| R | Atualizar as conversas |
+| F5 | Atualizar as conversas |
 
 Ajuste a velocidade entre 0,5× e 3×. Em **Settings → Speed presets**, configure até oito velocidades e seus atalhos.
 

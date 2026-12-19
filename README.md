@@ -24,7 +24,7 @@ Listen to your coding agents while you work. Pick a reply or click a paragraph t
 - ⏩ **Speed from 0.5× to 3×,** with a slider and preset buttons. The speed changes live, without restarting the sentence. ⚙ Settings picks the presets (up to 8) and can give each one a key.
 - ⚡ **No waiting between sentences.** While a block plays, the rest of the reply is generated one block at a time, always ahead of the one playing, and stops when the reading stops. When the session cache reaches 500 clips or 100 MB, it discards the least recently used clips down to half the limit reached. The last played clip is kept.
 - ⬇️ **Buffer audio.** Use Buffer on a reply or the arrow in a thread row to prepare its shown replies with the selected voice. The toolbar shows the clips being prepared, and the controls show which clips are still cached.
-- 🔄 **New replies without reloading.** **Auto** checks every 15 seconds while the page is visible or a reply is playing. New lines appended to the same reply join the playback queue. Auto checks again at the end of the queue. If the earlier text changes, the current reading keeps its original order until the next refresh after playback. Turn Auto off to keep the notification and refresh manually with **R** or 🔄. The app remembers your choice.
+- 🔄 **New replies without reloading.** **Auto** checks every 15 seconds while the page is visible or a reply is playing. New lines appended to the same reply join the playback queue. Auto checks again at the end of the queue. If the earlier text changes, the current reading keeps its original order until the next refresh after playback. Turn Auto off to keep the notification and refresh manually with **F5** or 🔄. The app remembers your choice.
 - 🗣️ **Local or online voices.** The *Model* menu picks the engine, with a description of each in the open menu, and the *Voice* menu lists its voices. 💻 **Piper** (the default) and 💻 **Kokoro** run on your computer, on the CPU, and the text stays there. Piper is light and very fast: about 60 MB per voice to download and 200 MB of memory. Kokoro sounds more natural, mostly in English: about 120 MB once for all its voices and 350 MB of memory. 🌐 **Microsoft Edge** (online) has the most natural voices, but sends the text to Microsoft and can lag. Each model remembers its last voice. A voice whose model is missing stops the reading and shows the download bar. A ring beside a local voice shows whether its model is in memory: picking a voice loads it right away (a second or two, the ring turns), a full ring with a tick means it plays at once, and a model unused for 10 minutes is dropped to free its memory (the ring empties; the next play loads it again).
 - 🌐 **Voice languages.** ⚙ Settings picks which languages the *Voice* menu lists and which one is the default; the menus group voices by language, each flagged with its region. Each language shows the flag of its country of origin (Portugal for Portuguese, England for English, none for Arabic), while each voice shows its own region's flag, and the default one is in bold. A new install lists the system language and English, with the system language as default, and the system's region first (Brazil before Portugal on a Brazilian system). A model with no voice in the chosen languages is greyed out. Nothing is installed by choosing a language: a local voice downloads on its first use. The voices cover Arabic, Chinese, Dutch, English, French, German, Hindi, Italian, Japanese, Korean, Polish, Portuguese, Russian, Spanish, Turkish and Ukrainian, though not every model speaks every language.
 - 🔔 **Update check.** With *Check GitHub for a newer version* on in ⚙ Settings (the default), the app asks GitHub for the newest release's version number every 6 hours. When it is newer, ⚠️ shows beside Settings; its tooltip names both versions, and a click explains how to update and links to the release page. *Check now* beside the option asks GitHub right away. Nothing is downloaded or run by the app: it reads only a version number and builds the link to this repository's releases itself, so a tampered answer cannot point anywhere else.
@@ -40,7 +40,7 @@ Open Threadscast on the computer where you use Claude Code. Select Claude in the
 
 ### How do I listen to OpenAI Codex responses?
 
-Enable Codex in the sidebar and press **R** to refresh. Threadscast reads local Codex sessions, including those from VS Code. Conversations available only in the cloud do not appear.
+Enable Codex in the sidebar and press **F5** to refresh. Threadscast reads local Codex sessions, including those from VS Code. Conversations available only in the cloud do not appear.
 
 ### Can I use text-to-speech offline?
 
@@ -132,7 +132,9 @@ Without VS Code, run `python narrate.py` from a terminal, a desktop shortcut or 
 
 ## ⌨️ Use
 
-The keys below are the defaults: ⚙ Settings → *Shortcuts* changes any of them (click a key, press the new one; Backspace clears it), and *Reset* brings them back.
+These defaults apply to the 1.9.0-rc.3 preview. Versions 1.8.1 and 1.9.0-rc.2 use **K / J** for cards and **R** for refresh.
+
+In **Settings → Shortcuts**, click a key and press its replacement. Backspace clears it and **Reset** restores the defaults. Media keys stay available to your music player.
 
 | | |
 |---|---|
@@ -140,11 +142,11 @@ The keys below are the defaults: ⚙ Settings → *Shortcuts* changes any of the
 | 🔊 / ⏸ | read a reply from the top; pause and resume |
 | click a paragraph | read from there |
 | Space / Esc | pause / stop |
-| j / k | next / previous card |
-| [ / ] | previous / next reply of the thread |
+| ↑ / ↓ | previous / next visible card |
+| ← / → | older / newer reply in the same thread |
 | l | read the card at the top |
 | + / - | speed |
-| R or 🔄 | bring in new replies |
+| F5 or 🔄 | bring in new replies |
 | sidebar click | switch to the newest reply, then cycle within that thread |
 | 👁 | hide or show a thread |
 
