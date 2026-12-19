@@ -19,10 +19,13 @@ class Page(HTMLParser):
         self.ids = set()
         self.alternates = {}
         self.languages = {}
+        self.metadata = {}
         self.feed(file.read_text(encoding="utf-8"))
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
+        if tag == "meta":
+            self.metadata[attrs.get("property") or attrs.get("name")] = attrs.get("content")
         if "id" in attrs:
             self.ids.add(attrs["id"])
         if tag == "html":
@@ -38,6 +41,17 @@ class Page(HTMLParser):
 
 
 class SiteTests(unittest.TestCase):
+    def test_sharing_uses_orbit_artwork(self):
+        image = "threadscast-orbit.jpg"
+        self.assertTrue((ROOT / image).is_file())
+        for file in ROOT.rglob("index.html"):
+            with self.subTest(file=file):
+                meta = Page(file).metadata
+                self.assertEqual(meta["og:image"], BASE + image)
+                self.assertEqual(meta["twitter:image"], meta["og:image"])
+                self.assertTrue(meta["og:image:alt"])
+                self.assertEqual(meta["twitter:image:alt"], meta["og:image:alt"])
+
     def test_local_audio_demos(self):
         for prefix in LANGS.values():
             with self.subTest(prefix=prefix):
