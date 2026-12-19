@@ -6,7 +6,9 @@ Listen to your coding agents while you work. Pick a reply or click a paragraph t
 
 [Download for Windows x64](https://github.com/k10czar/Threadscast/releases/latest) · [Website and guides](https://k10czar.github.io/Threadscast/) · [Preview builds](https://k10czar.github.io/Threadscast/#preview) · [Português do Brasil](README.pt-BR.md) · [FAQ](#faq) · [Privacy](PRIVACY.md)
 
-<a href="docs/threadscast.webp"><img src="docs/threadscast.webp" align="right" width="460" alt="Threadscast in the Orbit theme with made-up replies: the toolbar with speed, model and voice, the sidebar with sources, usage limits and threads, and reply cards with colored words, a table and navigation buttons"></a>
+<a href="docs/threadscast.webp"><img src="docs/threadscast.webp" align="right" width="460" alt="Threadscast 1.9.0 layout preview with example prompts, replies, status lights and remaining quotas"></a>
+
+Just tracking usage? [Keep Claude and Codex quotas visible](https://k10czar.github.io/Threadscast/#usage) in a floating Windows widget, even with playback off.
 
 ## ✨ What it does
 

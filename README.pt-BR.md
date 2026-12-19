@@ -6,7 +6,9 @@ Ouça a resposta de um agente enquanto trabalha em outro projeto. O Threadscast 
 
 [Baixar para Windows x64](https://github.com/k10czar/Threadscast/releases/latest) · [Site e guias em português](https://k10czar.github.io/Threadscast/pt-br/) · [Versões de teste](https://k10czar.github.io/Threadscast/pt-br/#preview) · [English](README.md) · [Privacidade](PRIVACY.md)
 
-![Threadscast com conversas de exemplo do Claude Code e do Codex, limites de uso e controles de voz](docs/threadscast.webp)
+Quer acompanhar só o consumo? [Veja as cotas do Claude e do Codex](https://k10czar.github.io/Threadscast/pt-br/#usage) no widget flutuante do Windows, mesmo com a narração parada.
+
+![Prévia do Threadscast 1.9.0 com prompts e respostas de exemplo, luzes de atividade e cotas restantes](docs/threadscast.webp)
 
 ## Como começar
 
