@@ -40,6 +40,8 @@ class Fixture(n.Handler):
                 rows[-1]['md'] = '\n'.join(f'Part {k}' for k in range(8))  # longer than a few blocks
             if stage >= 2:
                 rows[1]['md'] += '\nNew paragraph'
+                if 'insert' in cookies:
+                    rows[1]['md'] = 'Earlier paragraph\n' + rows[1]['md']
                 rows[2]['when'] = '2100-01-01T00:00:00Z'  # thread B answered again: its card moves up
                 if 'append' in cookies:
                     step = int(cookies['append'].value)

@@ -36,7 +36,7 @@ from app_paths import PORTABLE, PROFILE
 from audio_cache import AudioCache
 from usage_limits import REFRESH_SECONDS, usage_snapshot
 
-VERSION = "1.10.0"  # the app's version; packaging/build.py reads it from here
+VERSION = "1.10.1"  # the app's version; packaging/build.py reads it from here
 REPO = "k10czar/Threadscast"
 HOME = os.path.expanduser("~")
 PORT = 8765
@@ -2016,6 +2016,50 @@ function refresh(background = false) {
   refreshing = task;
   return task;
 }
+// Navigation can still point at a previous jump. Anchor the actual viewport instead.
+function captureReadingPosition(keep, active) {
+  const top = head.getBoundingClientRect().bottom;
+  const y = top + .3 * (innerHeight - top);
+  function nearest(elements) {
+    let best = null, distance = Infinity;
+    for (const el of elements) {
+      const rect = el.getBoundingClientRect();
+      if (rect.top >= innerHeight) break;
+      if (rect.bottom <= top) continue;
+      const gap = Math.max(rect.top - y, y - rect.bottom, 0);
+      if (gap < distance) { best = el; distance = gap; }
+      if (!gap) break;
+    }
+    return best;
+  }
+  const playing = active && nearest([active]);
+  const card = playing?.closest('article') || nearest(visibleCards().filter(a => keep.has(a.id)));
+  if (!card) return;
+  const selector = '.ch,.prompt,h2,h3,h4,p,li,tr,pre';
+  const blocks = [...card.querySelectorAll(selector)];
+  const block = playing || nearest(blocks) || card;
+  const index = blocks.indexOf(block);
+  const before = block.getBoundingClientRect().top;
+  const cardTop = card.getBoundingClientRect().top;
+  return () => {
+    const current = document.getElementById(card.id);
+    if (!current || current.classList.contains('hid')) return;
+    let target = block;
+    if (current !== card) {
+      const updated = [...current.querySelectorAll(selector)];
+      target = playing && current.querySelector('.reading');
+      if (!target && index >= 0) {
+        // Keep duplicate lines by position, but follow text shifted by earlier inserts.
+        const text = block.textContent;
+        const same = el => el?.tagName === block.tagName && el.textContent === text;
+        target = same(updated[index]) ? updated[index] : updated.find(same) || updated[index];
+      }
+    }
+    const delta = target ? target.getBoundingClientRect().top - before
+                         : current.getBoundingClientRect().top - cardTop;
+    if (Math.abs(delta) >= .5) window.scrollBy({ top: delta, behavior: 'instant' });
+  };
+}
 async function refreshList(background) {
   const id = ++refreshId;
   refreshBtn.disabled = true; refreshBtn.innerHTML = '🔄<span class="btn-text"> ...</span>';
@@ -2027,9 +2071,11 @@ async function refreshList(background) {
     const doc = new DOMParser().parseFromString(page, 'text/html');
     if (!doc.getElementById('list')) throw Error('Missing replies');
     const fresh = [...doc.querySelectorAll('#list > article')];
-    const reading = document.querySelector('.reading')?.closest('article');
-    const anchor = (scrollY || reading) ? topCard() : null;
-    const before = anchor?.getBoundingClientRect().top;
+    const keep = new Set(fresh.map(c => c.id));
+    const active = document.querySelector('.reading');
+    const reading = active?.closest('article');
+    const restorePosition = captureReadingPosition(keep, active);
+    const promptScrolls = [];
     const sideTop = conversations.scrollTop, sideLeft = conversations.scrollLeft;
     fresh.forEach((card, i) => {
       const old = document.getElementById(card.id);
@@ -2040,6 +2086,16 @@ async function refreshList(background) {
       } else {
         if (old.dataset.revision === card.dataset.revision) return;
         if (old !== reading || extendReading?.(card)) {
+          // Keep expanded questions and their internal scroll when only the answer changed.
+          if (old.querySelector('.prompt details[open]')) {
+            const prompts = card.querySelectorAll('.prompt details');
+            old.querySelectorAll('.prompt details').forEach((details, index) => {
+              const next = prompts[index];
+              if (!details.open || next?.textContent !== details.textContent) return;
+              next.open = true;
+              promptScrolls.push([next.querySelector('.prompt-text'), details.querySelector('.prompt-text').scrollTop]);
+            });
+          }
           old.replaceWith(card); bind(card);
         } else {
           old.dataset.deferredRevision = card.dataset.revision;
@@ -2049,7 +2105,6 @@ async function refreshList(background) {
         }
       }
     });
-    const keep = new Set(fresh.map(c => c.id));
     [...list.querySelectorAll(':scope > article')].forEach(a => { if (!keep.has(a.id) && a !== reading) a.remove(); });
     // A card that grew was updated where it stood: put every card back in the server's order
     // (newest reply first), so a thread that went on answering moves up past the others.
@@ -2059,12 +2114,12 @@ async function refreshList(background) {
       at = card;
     });
     buildSide();
+    for (const [prompt, offset] of promptScrolls) prompt.scrollTop = offset;
     conversations.scrollTop = sideTop;
     conversations.scrollLeft = sideLeft;
-    const current = anchor && document.getElementById(anchor.id);
-    if (current) window.scrollBy(0, current.getBoundingClientRect().top - before);
     if (!reading && !background) status.textContent = '';
     refreshBtn.classList.remove('new');
+    restorePosition?.();
   } catch (e) {
     if (id === refreshId && !background) status.textContent = 'could not refresh (server stopped?)';
   } finally {

@@ -137,7 +137,11 @@
   await window.check();
   check(auto.textContent === 'Manual' && localStorage.getItem('auto-refresh') === '0' && !card('A-2') && refreshBtn.matches('.new'),
         'manual mode only announces new replies');
+  window.scrollTo({top: 0, behavior: 'instant'});
+  const screenTop = el => el.getBoundingClientRect().top;
+  const firstTop = screenTop(card('A-1'));
   await auto.onclick();
+  check(Math.abs(screenTop(card('A-1')) - firstTop) <= 1, 'prepend keeps first visible reply at scroll zero');
   check(localStorage.getItem('auto-refresh') === '1' && card('A-2'), 'enabling auto loads pending replies');
   check(a === color('A') && b === color('B') && ![a,b].includes(color('C')), 'stable colors');
   check(row('A').matches('.unseen:not(.heard)') && card('A-2').matches('.unseen'), 'new reply');
@@ -180,7 +184,15 @@
   inProgress.click();
   await tick();
   const audioUrl = player.src;
+  const placeAtReadingPoint = el => {
+    const top = head.getBoundingClientRect().bottom;
+    window.scrollBy({top: screenTop(el) - top - .3 * (innerHeight - top), behavior: 'instant'});
+    return screenTop(el);
+  };
+  goTo(card('B-0'));
+  const audioTop = placeAtReadingPoint(inProgress);
   await window.check();
+  check(Math.abs(screenTop(segments()[2]) - audioTop) <= 1, 'reorder keeps playing line despite recent navigation');
   check(card('B-0') === list.firstElementChild && segments()[2].matches('.reading')
         && player.src === audioUrl && segments().length === 4, 'append without restarting audio');
   await player.onended();
@@ -313,6 +325,17 @@
   stop();
   await window.check();
   check(spoken(currentLast()) === 'New ending', 'deferred rewrite appears after playback');
+  const question = card('A-1').querySelector('details');
+  question.open = true;
+  question.querySelector('.prompt-text').scrollTop = 60;
+  const answerTop = placeAtReadingPoint(segments()[0]);
+  document.cookie = 'insert=1';
+  await refresh();
+  check(card('A-1').querySelector('details[open] .prompt-text')?.scrollTop === 60,
+        'refresh preserves expanded question and its scroll');
+  check(spoken(segments()[1]) === 'Answer' && Math.abs(screenTop(segments()[1]) - answerTop) <= 1,
+        'manual refresh follows text after insertion inside a reply');
+  document.cookie = 'insert=; Max-Age=0';
   const settingsButton = document.getElementById('settings-btn');
   const addSpeed = document.querySelector('.add-preset');
   const speeds = () => [...document.querySelectorAll('.preset input')];
