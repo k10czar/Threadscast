@@ -14,12 +14,18 @@ Quer acompanhar só o consumo? [Veja as cotas do Claude e do Codex](https://k10c
 
 ## Como começar
 
-1. Baixe o instalador da versão mais recente e abra o Threadscast no computador onde usa o Claude Code ou o Codex.
+1. Baixe o instalador ou o ZIP portátil da versão mais recente e abra o Threadscast no computador onde usa o Claude Code ou o Codex.
 2. Em **Settings → Voice languages**, selecione português. Escolha o modelo em **Model** e a voz em **Voice**. Para ouvir em português brasileiro, experimente Faber no Piper ou Dora no Kokoro.
 3. Escolha uma conversa na barra lateral. Clique no alto-falante para ouvir a resposta inteira ou em um parágrafo para começar dali.
 4. Para ouvir um arquivo Markdown, clique no **+** de **Docs** e escolha o arquivo `.md`.
 
 Na atualização, permita que o instalador feche o app. Se uma versão antiga continuar na bandeja do Windows, escolha **Quit** e tente novamente.
+
+### Versão portátil para Windows x64
+
+Feche o Threadscast, extraia o ZIP inteiro em uma pasta com permissão de escrita e abra **Threadscast.exe**. Mantenha o arquivo `portable.ini` ao lado dele. O Kokoro já vem em `Models` e funciona offline. Se faltar o [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/), instale-o antes de abrir o app.
+
+Para atualizar, extraia o novo ZIP em outra pasta e transfira a pasta `Data` com o app fechado. Ela contém preferências, histórico, caminhos dos documentos e vozes adicionais. Não compartilhe essa pasta. As conversas continuam no computador de origem. Use uma edição por vez.
 
 ## Como acompanhar os agentes
 

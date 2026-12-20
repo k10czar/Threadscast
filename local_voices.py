@@ -6,14 +6,13 @@ downloaded once, on request, to %LOCALAPPDATA%/Threadscast/voices. Both return W
 import importlib
 import importlib.util
 import io
-import os
 import threading
 import time
 import urllib.request
 import wave
-from pathlib import Path
+from app_paths import PORTABLE, PROFILE
 
-VOICE_DIR = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "Threadscast" / "voices"
+VOICE_DIR = PROFILE / "voices"
 
 KOKORO_RELEASE = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/"
 KOKORO_MODEL = "kokoro-v1.0.int8.onnx"  # the 8-bit model: a third of the full one's size
@@ -47,6 +46,10 @@ def package_ready(engine):
 def _files(engine, name):
     if engine == "piper":
         return [VOICE_DIR / f"{name}.onnx", VOICE_DIR / f"{name}.onnx.json"]
+    if PORTABLE:
+        bundled = [PORTABLE / "Models" / filename for filename in (KOKORO_MODEL, KOKORO_VOICES)]
+        if all(path.is_file() for path in bundled):
+            return bundled
     return [VOICE_DIR / KOKORO_MODEL, VOICE_DIR / KOKORO_VOICES]
 
 

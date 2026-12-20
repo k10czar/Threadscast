@@ -32,10 +32,11 @@ import sys
 from datetime import datetime, timezone
 
 import local_voices
+from app_paths import PORTABLE, PROFILE
 from audio_cache import AudioCache
 from usage_limits import REFRESH_SECONDS, usage_snapshot
 
-VERSION = "1.9.1"  # the app's version; packaging/build.py reads it from here
+VERSION = "1.10.0"  # the app's version; packaging/build.py reads it from here
 REPO = "k10czar/Threadscast"
 HOME = os.path.expanduser("~")
 PORT = 8765
@@ -412,7 +413,7 @@ CHAT_SOURCES = ("claude", "codex")
 # Docs: Markdown files the user adds from the sidebar. Each file is a thread and each of its
 # sections (split at the top heading level below the document's title) is a reply, so it is read
 # and narrated like the agents' replies. The list of files lives in docs.json; the files are only read.
-DOCS_FILE = os.path.join(os.environ.get("LOCALAPPDATA", HOME), "Threadscast", "docs.json")
+DOCS_FILE = str(PROFILE / "docs.json")
 DOC_SUFFIXES = (".md", ".markdown")
 DOC_MAX_BYTES = 1024 * 1024
 DOCS_LOCK = threading.Lock()
@@ -1265,7 +1266,7 @@ def render(replies, hours=DEFAULT_HOURS):
 <a id="suggest-feature" href="https://github.com/{REPO}/issues/new?{html.escape(feature_query)}" target="_blank" rel="noopener noreferrer" title="Open a public feature request on GitHub">💡 Suggest Feature ↗</a></span></div>
 </div>
 <script src="/history.js" data-hues='{json.dumps(HUE_ORDER)}'></script>
-<script>{SPEAKER_JS}{USAGE_JS}{SETTINGS_JS}</script>
+<script>const defaultEngine = '{"kokoro" if PORTABLE else "piper"}';{SPEAKER_JS}{USAGE_JS}{SETTINGS_JS}</script>
 <script src="/audio-buffer.js"></script>
 </body></html>"""
 
@@ -1430,7 +1431,7 @@ function changeLanguages(langs, preferred) {
   fitVoices(voice);
   if (voiceSel.value !== voice) voiceSel.dispatchEvent(new Event('change'));
 }
-engineSel.value = 'piper';
+engineSel.value = defaultEngine;
 fitVoices(localStorage.getItem('voice'));
 engineSel.onchange = () => {
   showEngine(engineSel.value);

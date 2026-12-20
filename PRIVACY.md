@@ -4,6 +4,8 @@ Threadscast runs on your computer. It has no account, no analytics and no server
 
 ## 📖 What it reads
 
+**Windows portable edition.** With `portable.ini` next to the executable, every reference to `%LOCALAPPDATA%\Threadscast` below means the `Data` folder beside the executable. Bundled Kokoro files live in `Models`. Keep `Data` private when copying the app. To remove the portable profile, quit the app and delete that folder. The portable edition still reads threads from the current computer.
+
 - **Your Claude Code and Codex threads.** The transcripts these apps write to `~/.claude/projects` and `~/.codex/sessions` (titles from `~/.codex/session_index.jsonl`). Threadscast only reads them and never changes them. It shows them in a page served to this computer only (127.0.0.1).
 - **Markdown files you add to Docs.** Only the files you pick with + in the sidebar, read the same way and never changed. Their paths are kept in `%LOCALAPPDATA%\Threadscast\docs.json` until you remove them with −.
 

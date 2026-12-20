@@ -6,13 +6,13 @@ from ctypes import wintypes
 from http.cookies import CookieError, SimpleCookie
 from http.server import ThreadingHTTPServer
 import logging
-import os
 from pathlib import Path
 import secrets
 import shutil
 from threading import Thread
 from time import sleep
 
+from app_paths import PORTABLE, PROFILE
 from narrate import Handler, render_usage_widget
 
 
@@ -25,7 +25,6 @@ MUTEX_NAME = f"Local\\{APP_ID}"
 HOST = "127.0.0.1"
 PORT = 8766
 ORIGIN = f"http://{HOST}:{PORT}"
-PROFILE = Path(os.environ.get("LOCALAPPDATA", Path.home())) / APP_NAME
 OLD_PROFILE = PROFILE.with_name("Replies Narration")  # settings and WebView2 storage before the rename
 COOKIE_NAME = "replies_desktop"
 SETTINGS_FILE = PROFILE / "settings.json"
@@ -362,17 +361,22 @@ def main():
         if error == 183:  # ERROR_ALREADY_EXISTS
             show_existing_window()
             return
-        if not PROFILE.exists() and OLD_PROFILE.is_dir():
+        if not PORTABLE and not PROFILE.exists() and OLD_PROFILE.is_dir():
             shutil.copytree(OLD_PROFILE, PROFILE)  # keeps preferences, theme and voice from before the rename
-        PROFILE.mkdir(parents=True, exist_ok=True)
         logfile = PROFILE / "desktop.log"
-        logging.basicConfig(filename=logfile, encoding="utf-8")
+        try:
+            PROFILE.mkdir(parents=True, exist_ok=True)
+            logging.basicConfig(filename=logfile, encoding="utf-8")
+        except OSError:
+            ctypes.windll.user32.MessageBoxW(
+                None, f"Cannot write to {PROFILE}. Open Threadscast in a writable folder.", APP_NAME, 0x10)
+            return
         try:
             run_window()
         except Exception:
             logging.exception("Desktop startup failed")
             ctypes.windll.user32.MessageBoxW(
-                None, f"Threadscast could not open. See the log at:\n{logfile}",
+                None, f"Threadscast could not open. Check that Microsoft Edge WebView2 Runtime is installed.\n{logfile}",
                 APP_NAME, 0x10,
             )
     finally:

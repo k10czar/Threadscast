@@ -1,6 +1,6 @@
 name: Release
 
-# Builds the Windows installer and publishes it as a GitHub release.
+# Publishes the Windows installer and portable ZIP together.
 # Push a version tag (git tag v1.6.0 && git push origin v1.6.0), or use "Run workflow"
 # in the Actions tab and type the tag. The tag must match VERSION in narrate.py.
 
@@ -60,7 +60,7 @@ jobs:
           if (-not (Test-Path $iscc)) { throw "ISCC.exe not found at $iscc" }
           "ISCC=$iscc" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
-      - name: Build the installer
+      - name: Build the installer and portable ZIP
         shell: pwsh
         run: |
           # build.py checks the WebView2 bootstrapper's signature with Windows PowerShell 5.1. Started
@@ -74,6 +74,9 @@ jobs:
         run: |
           python -m pip install pytest
           python -m pytest -q tests
+
+      - name: Verify offline speech from the portable archive
+        run: python tests/portable_smoke.py "dist/Threadscast-Portable-$env:VERSION-x64.zip"
 
       - name: Collect browser previews
         if: contains(env.TAG, '-rc.')
@@ -92,7 +95,10 @@ jobs:
           $notes = "docs/release-notes/$env:TAG.md"
           $body = if (Test-Path $notes) { (Get-Content -Raw $notes).TrimEnd() + "`n`n" } else { "" }
           $body += "## Windows x64`n`nRun Threadscast-Setup-$env:VERSION-x64.exe and allow Setup to close the running app. If an older version stays in the system tray, choose Quit there and retry.`n`nSHA-256 for Threadscast-Setup-$env:VERSION-x64.exe`n`n``$hash```n"
-          $files = @($setup)
+          $portable = "dist/Threadscast-Portable-$env:VERSION-x64.zip"
+          $portableHash = (Get-FileHash -Algorithm SHA256 $portable -ErrorAction Stop).Hash.ToLower()
+          $body += "`n### Portable ZIP`n`nQuit any running copy, extract the entire ZIP to a writable folder and open Threadscast.exe. Includes Kokoro for offline speech. Requires Microsoft Edge WebView2 Runtime. To update, extract to a new folder and move your Data folder into it.`n`nSHA-256 for Threadscast-Portable-$env:VERSION-x64.zip`n`n``$portableHash```n"
+          $files = @($setup, $portable)
           $options = @()
           if ($env:TAG -like '*-rc.*') {
             $options = @('--prerelease', '--latest=false')
