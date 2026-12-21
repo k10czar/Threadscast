@@ -37,6 +37,45 @@ class PromptTests(unittest.TestCase):
         self.assertNotIn("<script>alert", prompt_render[0])
         self.assertIn("class='prompt-text' tabindex='0'", prompt_render[0])
 
+    def test_claude_notifications_continue_reply_and_steer_stays_inline(self):
+        def user(text):
+            return {"type": "user", "message": {"content": text}}
+
+        def answer(text, reason="end_turn"):
+            return {"type": "assistant", "timestamp": text, "message": {
+                "stop_reason": reason, "content": [{"type": "text", "text": text}]}}
+
+        notification = user("<task-notification>done</task-notification>")
+        path = self.transcript([
+            user("Start"), answer("A"), notification, answer("B"), notification, answer("C"),
+            notification, answer("D"), notification, answer("E", "tool_use"),
+            user("Steer"), answer("F"), user("Next"), answer("G"),
+        ])
+        _, _, turns = narrate.turns(path)
+        self.assertEqual(turns, [
+            ("F", "A\n\nB\n\nC\n\nD\n\nE\n\nF", [(0, "Start"), (13, "Steer")]),
+            ("G", "G", [(0, "Next")]),
+        ])
+
+    def test_codex_promptless_task_then_steer_then_new_request(self):
+        def message(role, text):
+            block = "input_text" if role == "user" else "output_text"
+            return {"type": "response_item", "timestamp": text, "payload": {
+                "type": "message", "role": role, "content": [{"type": block, "text": text}]}}
+
+        start = {"type": "event_msg", "payload": {"type": "task_started"}}
+        path = self.transcript([
+            start, message("user", "Start"), message("assistant", "A"),
+            start, message("assistant", "B"), message("user", "Steer"), message("assistant", "C"),
+            start, message("user", "Next"), message("assistant", "D"),
+        ])
+        with patch.object(narrate, "codex_titles", return_value={}):
+            _, _, turns = narrate.codex_turns(path)
+        self.assertEqual(turns, [
+            ("C", "A\n\nB\n\nC", [(0, "Start"), (4, "Steer")]),
+            ("D", "D", [(0, "Next")]),
+        ])
+
     def test_codex_filters_metadata_tools_and_drops_unanswered_prompt(self):
         path = self.transcript([
             {"type":"session_meta", "payload":{"id":"fake","cwd":"/tmp/demo","thread_source":"user"}},

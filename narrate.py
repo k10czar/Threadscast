@@ -36,7 +36,7 @@ from app_paths import PORTABLE, PROFILE
 from audio_cache import AudioCache
 from usage_limits import REFRESH_SECONDS, usage_snapshot
 
-VERSION = "1.10.1"  # the app's version; packaging/build.py reads it from here
+VERSION = "1.10.2"  # the app's version; packaging/build.py reads it from here
 REPO = "k10czar/Threadscast"
 HOME = os.path.expanduser("~")
 PORT = 8765
@@ -264,6 +264,7 @@ def turns(transcript):
     Each prompt is (character offset in the assistant text, user text).
     The title is the one the panel shows (the last custom title, else the AI title)."""
     result, texts, prompts, when = [], [], [], ""
+    running = False
 
     def prompt(content):
         if isinstance(content, str):
@@ -295,21 +296,22 @@ def turns(transcript):
                 ai = entry.get("aiTitle") or ai
                 continue
             project = project or entry.get("cwd")
-            content = (entry.get("message") or {}).get("content")
+            message = entry.get("message") or {}
+            content = message.get("content")
             if kind == "user" and not entry.get("isMeta"):
-                is_tool_result = isinstance(content, list) and all(
-                    isinstance(b, dict) and b.get("type") == "tool_result" for b in content
-                )
-                if not is_tool_result:
-                    flush()  # a real user message starts a new turn
+                value = prompt(content)
+                if not value:  # tool results and task notifications can arrive even after end_turn
+                    continue
+                if texts and not running:
+                    flush()
                     texts = []
                     prompts = []
-                    value = prompt(content)
-                    if value:
-                        if first_prompt is None:
-                            first_prompt = value.splitlines()[0][:60]
-                        prompts.append((0, value))
+                if first_prompt is None:
+                    first_prompt = value.splitlines()[0][:60]
+                prompts.append((len("\n\n".join(texts)), value))
             elif kind == "assistant" and isinstance(content, list):
+                # Older transcripts omit stop_reason. Keep their per-request boundaries.
+                running = message.get("stop_reason", "end_turn") in (None, "tool_use")
                 for block in content:
                     if block.get("type") == "text" and block.get("text", "").strip():
                         texts.append(block["text"])
@@ -347,13 +349,14 @@ def codex_user_session(payload):
 
 
 def codex_turns(transcript):
-    """A Codex rollout's (title, project, turns), like turns(). A turn runs from task_started to
-    the next one; its text is every assistant message in it (commentary and final answer).
+    """A Codex rollout's (title, project, turns), like turns(). Tasks without a fresh prompt
+    continue the preceding reply. Steers within a task stay inline.
     Returns None for threads Codex started by itself (reviews, sub-agents). Turns Codex imported
     from another agent (Codex Desktop copies Claude Code threads, stamped with the import time) are
     skipped: they are already listed from that agent's own transcript."""
     result, texts, prompts, when, imported = [], [], [], "", False
     pending_prompt = []
+    new_task = False
     sid = project = first_prompt = None
 
     def flush():
@@ -381,22 +384,24 @@ def codex_turns(transcript):
                         first_prompt = (value.lstrip("\\#* ") or value).splitlines()[0][:60]
                     pending_prompt.append(value)
             elif kind == "event_msg" and payload.get("type") == "task_started":
-                flush()
-                texts = []
-                prompts = []
                 imported = str(payload.get("turn_id") or "").startswith("external-import")
-                if not imported:
-                    prompts.extend((0, p) for p in pending_prompt)
-                pending_prompt = []
+                if imported:
+                    pending_prompt = []
+                new_task = True
             elif (kind == "response_item" and payload.get("type") == "message" and payload.get("role") == "assistant"
                   and not imported):
-                if pending_prompt:
-                    offset = sum(map(len, texts)) + max(0, len(texts) - 1) * 2
-                    prompts.extend((offset, p) for p in pending_prompt)
-                    pending_prompt = []
                 for block in payload.get("content") or []:
                     text = block.get("text") or ""
                     if block.get("type") == "output_text" and text.strip() and not CODEX_TOOL_RECORD.match(text.lstrip()):
+                        if pending_prompt:
+                            if new_task:
+                                flush()
+                                texts = []
+                                prompts = []
+                            offset = len("\n\n".join(texts))
+                            prompts.extend((offset, p) for p in pending_prompt)
+                            pending_prompt = []
+                        new_task = False
                         texts.append(text)
                         when = entry.get("timestamp", when)
     flush()
